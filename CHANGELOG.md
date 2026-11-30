@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.0.1] – 2026-11-30
+
 ### Added
 
 - **Menu item *Clear cache*** ([#64](https://github.com/ict-baden/industrialkioskbrowser/issues/64)): next to
