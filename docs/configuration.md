@@ -232,6 +232,8 @@ third-party web app, or a scan hook.
 | `css` / `js` / `html` | Inline content or `res:<name>`; `<script>` inside HTML is executed |
 | `position` | For HTML: `bodyEnd` (default), `bodyStart`, `head` |
 
+An injection that fails is reported in the browser console and does not stop the others.
+
 ## `errorPages` and `sounds`
 
 ```json

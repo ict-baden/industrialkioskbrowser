@@ -20,6 +20,11 @@
   question when the profile had no `allowList`. **Behaviour change:** without a list only pages on the host of the start
   URL and its subdomains get it; add the host to the `allowList` when the page with the camera is somewhere else.
 
+### Fixed
+
+- **One failing injection stopped all others** of the page, for example a regular expression with `(?i)`, which
+  JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
+
 ## [1.0.1] – 2026-11-30
 
 ### Added

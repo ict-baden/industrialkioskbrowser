@@ -37,14 +37,58 @@ object InjectionScripts {
             MatchType.ALL -> "true"
             MatchType.CONTAINS -> "location.href.indexOf(${q(injection.urlMatch)}) >= 0"
             MatchType.PREFIX -> "location.href.indexOf(${q(injection.urlMatch)}) === 0"
-            MatchType.REGEX -> "new RegExp(${q(injection.urlMatch)}).test(location.href)"
+            MatchType.REGEX -> "new RegExp(${regExpArguments(injection.urlMatch)}).test(location.href)"
         }
         val sourceCheck = injection.sourceContains?.let { "eb.source(${q(it)})" } ?: "true"
-        return """if ($frameCheck && $urlCheck) eb.whenReady(${injection.sourceContains != null}, function () {
+        // All blocks share one script: an error in one of them must not take the others along.
+        return """try {
+if ($frameCheck && $urlCheck) eb.whenReady(${injection.sourceContains != null}, function () {
   if (!($sourceCheck)) return;
   ${actions.joinToString("\n  ")}
-});"""
+});
+} catch (e) { console.error('Industrial Kiosk Browser injection failed', e); }"""
     }
+
+    /** Java writes "ignore case" into the expression, JavaScript next to it. */
+    private fun regExpArguments(pattern: String): String =
+        if (pattern.startsWith(IGNORE_CASE)) "${q(pattern.removePrefix(IGNORE_CASE))}, \"i\"" else q(pattern)
+
+    /**
+     * `match.url` is checked with Java when a configuration is imported, but the page runs it as JavaScript.
+     * Returns the first construct that only Java knows – JavaScript reports an error for it or takes it for
+     * plain letters, so the injection would never apply – or `null`. A leading `(?i)` is translated.
+     */
+    fun unsupportedRegex(pattern: String): String? {
+        var inClass = false
+        var i = if (pattern.startsWith(IGNORE_CASE)) IGNORE_CASE.length else 0
+        while (i < pattern.length) {
+            val c = pattern[i]
+            when {
+                c == '\\' -> {
+                    val escaped = pattern.getOrNull(i + 1)
+                    if (escaped != null && escaped in "QEAZz") return "\\$escaped"
+                    i++
+                }
+                inClass -> if (c == ']') inClass = false
+                c == '[' -> inClass = true
+                c == '(' && pattern.startsWith("(?", i) -> {
+                    if (pattern.startsWith("(?>", i)) return "(?>"
+                    INLINE_FLAGS.find(pattern, i)?.takeIf { it.range.first == i }?.let { return it.value }
+                    i++ // the ? is no quantifier
+                }
+                else -> QUANTIFIER.find(pattern, i)?.takeIf { it.range.first == i }?.let { quantifier ->
+                    if (pattern.getOrNull(quantifier.range.last + 1) == '+') return "${quantifier.value}+"
+                    i = quantifier.range.last
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    private const val IGNORE_CASE = "(?i)"
+    private val INLINE_FLAGS = Regex("\\(\\?[a-zA-Z]*(?:-[a-zA-Z]+)?\\)")
+    private val QUANTIFIER = Regex("[*+?]|\\{\\d+(?:,\\d*)?\\}")
 
     /**
      * Script that rewrites the page's viewport meta tag, or `null` when the WebView settings alone
