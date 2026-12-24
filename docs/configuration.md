@@ -260,7 +260,7 @@ An injection that fails is reported in the browser console and does not stop the
 - `showHttpErrors` – also replaces the server's error pages (HTTP ≥ 400).
 - `autoRetry` – since 1.1.0, on by default: after a connection error (`IKB-0001` to `IKB-0003`, `IKB-0005`) the
   page reloads by itself as soon as the server can be reached again
-  ([how it works](limitations.md#navigation-and-kiosk)). Also in *Settings → profile*.
+  ([how it works](limitations.md#navigation-and-kiosk)). These tries play no error tone. Also in *Settings → profile*.
 - Sounds: `none`, `beep`, `error`, `tone:<Hz>:<ms>[:<Hz>:<ms>…]` or `res:<name>`
   (audio file; one the device cannot play stays silent). `error` plays on error pages and blocked pages.
 

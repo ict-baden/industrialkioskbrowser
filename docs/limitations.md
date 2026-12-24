@@ -93,8 +93,9 @@ These are deliberate, because many warehouse and production web apps run in an i
     redirect loop, for example). One exception: when such a retry is answered with
     502, 503 or 504, because the application behind the server is still starting, the error page stays
     and keeps trying – also without `showHttpErrors`.
-  - The page is requested again as with *Try again*: after a form that could not be sent, its address
-    is loaded without the form data. Nothing is sent twice, but the entry has to be made again.
+  - The page is requested as with *Try again*: when the connection broke while a form was being sent, its
+    address is loaded without the form data. The form is not sent a second time; whether the server had
+    received it before, only the web app can tell.
   - `errorPages.autoRetry: false` switches it off; then only a new network reloads the page, once.
 - An embedded resource (image, script, frame) from another server with an invalid certificate is not
   loaded; the page itself stays. Only a certificate error of the page, or of a resource from the same
