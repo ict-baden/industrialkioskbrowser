@@ -1,0 +1,13 @@
+# Zeilenenden passend zur .editorconfig: im Repo immer LF, beim Auschecken LF – nur Windows-Skripte mit CRLF.
+# Gilt unabhängig von core.autocrlf des Klons: Die Tests lesen Texte, Skripte und Beispiele Zeichen für Zeichen.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binärdateien nie umwandeln
+*.png binary
+*.jar binary
+*.wav binary
+*.jks binary
+*.keystore binary
+*.p12 binary
