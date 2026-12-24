@@ -281,7 +281,8 @@ Template: [`kiosk-single-app.json`](../examples/kiosk-single-app.json).
 
 For devices several people share (since 1.1.0): when nobody has used the browser for a while, the session ends and
 a new one starts with the start page. With `clearData` nobody goes on working under the sign-in of the colleague
-before after a change of shift. Off by default. Also in *Settings → profile → Inactivity*.
+before after a change of shift – also when the device was restarted in between. Off by default. Also in
+*Settings → profile → Inactivity*.
 
 ```json
 "idle": { "minutes": 10, "warnSeconds": 15, "clearData": true }
@@ -291,7 +292,7 @@ before after a change of shift. Off by default. Also in *Settings → profile �
 |---|---|---|
 | `minutes` | `0` | Reset after this many minutes without use (0–1440); `0` = never |
 | `warnSeconds` | `15` | Before that a notice counts down this many seconds (0–120, `0` = no notice; at most half of `minutes`). The button, "back", any key, a tap next to the notice or a scan keep the session |
-| `clearData` | `false` | The new session starts without cookies, cache and web storage, i.e. signed out. All profiles share this data. An old Android System WebView keeps some of it: [Limitations](limitations.md#security-trade-offs-for-intranets) |
+| `clearData` | `false` | The new session starts without cookies, cache and web storage, i.e. signed out. So does the first one after a start of the app. All profiles share this data. An old Android System WebView keeps some of it: [Limitations](limitations.md#security-trade-offs-for-intranets) |
 
 <p><img src="images/screen-profile-idle.png" width="260" alt="Profile settings with the sections Kiosk and Inactivity"></p>
 
@@ -300,14 +301,21 @@ dialogs are gone, `clearCacheOnStart` and `clearCookiesOnStart` apply as wheneve
 off the user stays signed in** as long as the web app keeps its session in a cookie – then only the page is reset.
 
 - **What counts as use:** touches, keys, the on-screen keyboard and scans from every source, also in the settings and
-  in the camera scanner, and coming back from the file chooser. In a dialog or a selection list only closing it counts.
+  in the camera scanner, and coming back from the file chooser in time or with a file. In a dialog or a selection list
+  only closing it counts.
 - **What does not:** what the page does by itself. **A long operation nobody touches – a report, an upload – is reset
   as well.** Let the page call [`scanner.busy()`](web-integration.md#scan-queue) while it works, or choose the minutes
   accordingly: when the time is up while the page is busy or scans are waiting, it starts again.
 - **While the device sleeps the time goes on.** If it is over when the device wakes up, the new session starts right
   away, without the notice. The same applies when the profile is opened again from the profile list.
 - **The reset happens while the browser is in front.** Settings or a camera scanner left open (it closes by itself after
-  `scanner.camera.timeoutSeconds`, unless that is `0`) keep it waiting until someone comes back to the browser.
+  `scanner.camera.timeoutSeconds`, unless that is `0`) keep it waiting until someone comes back to the browser. Once the
+  time is over nothing in there saves the session any more: the new one starts with the way back, and a code the camera
+  reads until then is discarded with a message (`IKB-0043`).
+- **After a start of the app** – restart of the device, empty battery, update, *Force stop* – nobody knows how long the
+  last user has been gone. With `clearData` the first session therefore starts without the data as well, even if it was
+  only a minute. When Android ends the app in the background to save memory and brings the session back, the time goes
+  on as if nothing had happened. A new configuration signs nobody out.
 - After a reset the time only runs again once somebody uses the browser, so a device that nobody touches loads the
   start page once and not every few minutes.
 

@@ -1,13 +1,19 @@
 package de.ictbaden.industrialkioskbrowser.web
 
+import android.Manifest
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -15,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.admin.AdminActivity
+import de.ictbaden.industrialkioskbrowser.admin.ProfileSettingsActivity
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.HotkeyAction
 import de.ictbaden.industrialkioskbrowser.config.IdleSettings
@@ -22,6 +29,7 @@ import de.ictbaden.industrialkioskbrowser.config.KeyboardSettings
 import de.ictbaden.industrialkioskbrowser.config.Profile
 import de.ictbaden.industrialkioskbrowser.config.ScanQueueSettings
 import de.ictbaden.industrialkioskbrowser.config.ScannerSettings
+import de.ictbaden.industrialkioskbrowser.scanner.CameraScanActivity
 import de.ictbaden.industrialkioskbrowser.scanner.ScanResult
 import org.json.JSONObject
 import org.junit.After
@@ -37,10 +45,24 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.Duration
+import kotlin.concurrent.thread
+
+/** Robolectric has no WebView provider to read the answer of the file chooser. */
+@Implements(WebChromeClient.FileChooserParams::class)
+class ChosenFiles {
+    companion object {
+        @JvmStatic
+        @Implementation
+        fun parseResult(resultCode: Int, data: Intent?): Array<Uri>? = null
+    }
+}
 
 /** `idle` in the browser: ten minutes, the last thirty seconds of them with a notice. The rules are in [IdlePolicyTest]. */
 @RunWith(AndroidJUnit4::class)
@@ -57,7 +79,7 @@ class IdleBrowserTest {
     fun setUp() {
         ConfigStore.reset()
         File(context.filesDir, "config.json").delete()
-        IdleClock.clear()
+        IdleClock.reset()
         ShadowDialog.reset()
         BrowsingData.deleteAll = { { done -> deletions += done } }
     }
@@ -65,7 +87,7 @@ class IdleBrowserTest {
     @After
     fun tearDown() {
         BrowsingData.deleteAll = original
-        IdleClock.clear()
+        IdleClock.reset()
     }
 
     @Test
@@ -114,7 +136,7 @@ class IdleBrowserTest {
                 shadowOf(web(browser)).lastEvaluatedJavascriptCallback!!.onReceiveValue("\"handled\"") // nothing waits any more
             },
             { activity.onWindowFocusChanged(false).also { activity.onWindowFocusChanged(true) } }, // a dialog was closed
-            { KioskWebView.typing(BaseInputConnection(View(context), true), IdleClock::touch).commitText("a", 1).let { } },
+            { type(browser) },
         )
         for (use in uses) {
             use()
@@ -123,6 +145,25 @@ class IdleBrowserTest {
         assertNull(notice())
         idle(seconds = 30)
         assertNotice(seconds = 30)
+    }
+
+    @Test
+    fun `the time also runs when the first use comes from the on-screen keyboard`() {
+        configure()
+        val browser = open()
+        pageLoaded(browser)
+        type(browser) // into a field that had the focus from the start: nobody has touched the page
+        idle(seconds = 5)
+        browser.get().onUserInteraction()
+        idle(minutes = 9, seconds = 29)
+        assertNull(notice())
+        idle(seconds = 1)
+        assertNotice(seconds = 30)
+        type(browser)
+        idle(seconds = 1)
+        assertNull(notice())
+        idle(minutes = 10)
+        assertReset(browser)
     }
 
     @Test
@@ -242,8 +283,7 @@ class IdleBrowserTest {
     @Test
     fun `with clearData the next session starts without the data of the last one`() {
         configure(IdleSettings(minutes = 10, clearData = true))
-        val old = open()
-        assertTrue("not when the profile is opened", deletions.isEmpty())
+        val old = openCleared()
         old.get().onUserInteraction()
         idle(minutes = 10)
         val browser = open(shadowOf(old.get()).nextStartedActivity)
@@ -269,9 +309,14 @@ class IdleBrowserTest {
     @Test
     fun `a session opened after the time is over starts without the old data, too`() {
         configure(IdleSettings(minutes = 10, clearData = true))
-        val first = open()
+        val first = openCleared()
         first.get().onUserInteraction()
         first.pause().stop().destroy() // back to the profile list
+        idle(minutes = 5)
+        val second = open()
+        assertTrue("in time everything is still there", deletions.isEmpty())
+        second.get().onUserInteraction()
+        second.pause().stop().destroy()
         idle(minutes = 30)
         val browser = open()
         assertFalse("one start is enough", browser.get().isFinishing)
@@ -279,6 +324,74 @@ class IdleBrowserTest {
         deletions.single()()
         idle(minutes = 60)
         assertFalse(browser.get().isFinishing)
+    }
+
+    @Test
+    fun `after a start of the app nobody knows the last user, so his data goes`() {
+        configure(IdleSettings(minutes = 10, clearData = true))
+        val first = openCleared()
+        first.get().onUserInteraction()
+        first.pause().stop().destroy()
+        idle(minutes = 1)
+        IdleClock.reset() // battery changed, update of the app, "Force stop"
+        val browser = open()
+        assertNull("the start page waits until the data is gone", shadowOf(web(browser)).lastLoadedUrl)
+        deletions.single()()
+        assertEquals(START, shadowOf(web(browser)).lastLoadedUrl)
+        deletions.clear()
+
+        // A new configuration goes on with the same user, also one that has just brought the setting.
+        browser.get().onUserInteraction()
+        assertTrue(restartedByConfig(browser, IdleSettings(minutes = 20, clearData = true)).isEmpty())
+        IdleClock.reset()
+        configure(IdleSettings(minutes = 10))
+        val without = open()
+        assertTrue("without clearData nothing is deleted", deletions.isEmpty())
+        without.get().onUserInteraction()
+        assertTrue(restartedByConfig(without, IdleSettings(minutes = 10, clearData = true)).isEmpty())
+    }
+
+    @Test
+    fun `a page that crashes signs nobody out`() {
+        configure(IdleSettings(minutes = 10, clearData = true))
+        val browser = openCleared()
+        browser.get().onUserInteraction()
+        IdleClock.open(IdlePolicy(IdleSettings(minutes = 10)), knowsData = false) // a session brought back by Android
+        shadowOf(web(browser)).webViewClient.onRenderProcessGone(web(browser), object : RenderProcessGoneDetail() {
+            override fun didCrash() = true
+            override fun rendererPriorityAtExit() = 0
+        })
+        open(shadowOf(browser.get()).nextStartedActivity)
+        assertTrue(deletions.isEmpty())
+    }
+
+    /** What a session deletes that a new configuration has started again, and the next one from the profile list. */
+    private fun restartedByConfig(browser: ActivityController<BrowserActivity>, idle: IdleSettings): List<() -> Unit> {
+        configure(idle)
+        idle(seconds = 0)
+        assertTrue(browser.get().isFinishing)
+        val next = shadowOf(browser.get()).nextStartedActivity
+        browser.pause().stop().destroy()
+        open(next).pause().stop().destroy()
+        open().pause().stop().destroy()
+        return deletions
+    }
+
+    @Test
+    fun `a profile without idle in between does not save the data of the last user`() {
+        configure(IdleSettings(minutes = 10, clearData = true))
+        ConfigStore.get(context).update { it.upsert(Profile(id = "other", name = "Other", startUrl = START)) }
+        val first = openCleared()
+        first.get().onUserInteraction()
+        first.pause().stop().destroy()
+        idle(minutes = 30)
+        val other = open(intent().putExtra(BrowserActivity.EXTRA_PROFILE_ID, "other"))
+        other.get().onUserInteraction()
+        other.pause().stop().destroy()
+        assertTrue(deletions.isEmpty())
+        idle(minutes = 1)
+        open()
+        assertEquals(1, deletions.size)
     }
 
     @Test
@@ -300,15 +413,16 @@ class IdleBrowserTest {
     @Test
     fun `a session Android brings back knows how long nobody was there`() {
         configure(IdleSettings(minutes = 10, clearData = true))
-        val first = open()
+        val first = openCleared()
         first.get().onUserInteraction()
         web(first).loadUrl("https://wms.example.com/pick/7")
         shadowOf(web(first)).pushEntryToHistory("https://wms.example.com/pick/7")
         val state = Bundle()
         first.pause().stop().saveInstanceState(state).destroy()
         for ((minutes, over) in listOf(5L to false, 6L to true)) {
-            IdleClock.clear() // the process is gone
+            IdleClock.reset() // the process is gone
             idle(minutes = minutes)
+            IdleClock.touchAbove() // the settings were above the browser, Android brings them back first
             val browser = Robolectric.buildActivity(BrowserActivity::class.java, intent()).create(state).start().restoreInstanceState(state).resume().visible()
             assertEquals(if (over) 1 else 0, deletions.size)
             assertFalse(browser.get().isFinishing)
@@ -329,9 +443,78 @@ class IdleBrowserTest {
         assertFalse(browser.get().isFinishing)
     }
 
+    @Test
+    fun `whoever finds the settings or the camera open starts with a new session`() {
+        configure()
+        shadowOf(context as Application).grantPermissions(Manifest.permission.CAMERA)
+        val profile = Intent().putExtra("profile", "shared")
+        for (screen in listOf(AdminActivity::class.java, ProfileSettingsActivity::class.java, CameraScanActivity::class.java)) {
+            val browser = open()
+            browser.get().onUserInteraction()
+            browser.pause()
+            val above = Robolectric.buildActivity(screen, profile).create()
+            above.get().onUserInteraction()
+            idle(minutes = 9, seconds = 59)
+            assertFalse(IdleClock.isOver)
+            idle(seconds = 1)
+            above.get().onUserInteraction() // the tap on "back"
+            above.destroy()
+            browser.resume()
+            assertReset(browser)
+        }
+    }
+
+    @Test
+    fun `a scan of the camera that was left open does not go into the old session`() {
+        configure()
+        val browser = open()
+        pageLoaded(browser)
+        browser.get().onUserInteraction()
+        idle(seconds = 1)
+        browser.pause()
+        browser.get().onScan(scan("4711"))
+        assertTrue(shadowOf(web(browser)).lastEvaluatedJavascript.contains("4711"))
+        shadowOf(web(browser)).lastEvaluatedJavascriptCallback!!.onReceiveValue("\"handled\"")
+        idle(minutes = 9)
+        assertFalse(IdleClock.isOver)
+        idle(minutes = 1)
+        browser.get().onScan(scan("4712"))
+        assertFalse(shadowOf(web(browser)).lastEvaluatedJavascript.contains("4712"))
+        val toast = ShadowToast.getTextOfLatestToast()
+        assertTrue(toast, toast.contains("4712") && toast.contains(ErrorCodes.SCAN_QUEUE_CLOSED))
+        browser.resume()
+        assertReset(browser)
+    }
+
+    @Test
+    @Config(shadows = [ChosenFiles::class])
+    fun `only a chosen file is a use after the time is over`() {
+        configure()
+        for (chosen in listOf(true, false)) {
+            val browser = open()
+            browser.get().onUserInteraction()
+            val chooser = Intent(Intent.ACTION_GET_CONTENT)
+            shadowOf(web(browser)).webChromeClient!!.onShowFileChooser(web(browser), {}, object : WebChromeClient.FileChooserParams() {
+                override fun getMode() = MODE_OPEN
+                override fun getAcceptTypes() = emptyArray<String>()
+                override fun isCaptureEnabled() = false
+                override fun getTitle() = null
+                override fun getFilenameHint() = null
+                override fun createIntent() = chooser
+            })
+            browser.pause()
+            idle(minutes = 12)
+            val result = if (chosen) Activity.RESULT_OK else Activity.RESULT_CANCELED
+            shadowOf(browser.get()).receiveResult(shadowOf(browser.get()).nextStartedActivity, result, Intent())
+            browser.resume()
+            if (chosen) assertFalse(browser.get().isFinishing) else assertReset(browser)
+            if (chosen) browser.pause().stop().destroy()
+        }
+    }
+
     private fun configure(idle: IdleSettings = IdleSettings(minutes = 10, warnSeconds = 30)) {
         val profile = Profile(
-            id = "shared", name = "Shared", startUrl = START, idle = idle,
+            id = "shared", name = "Shared", startUrl = START, idle = idle, allowFileUpload = true,
             keyboard = KeyboardSettings(hotkeys = mapOf(HotkeyAction.RELOAD.key to "F5")),
             scanner = ScannerSettings(queue = ScanQueueSettings(timeoutMs = 120_000)),
         )
@@ -345,6 +528,19 @@ class IdleBrowserTest {
             web(it)
             idle(seconds = 0)
         }
+
+    /** The first session after the start of the app. It deletes what is there, and that is done here. */
+    private fun openCleared() = open().also {
+        deletions.single()()
+        deletions.clear()
+    }
+
+    /** As the on-screen keyboard does it, on the thread of its own. */
+    private fun type(browser: ActivityController<BrowserActivity>) {
+        val connection = KioskWebView.typing(BaseInputConnection(View(context), true), (web(browser) as KioskWebView).onTyped!!)
+        thread { connection.commitText("a", 1) }.join()
+        idle(seconds = 0)
+    }
 
     /** Remembered, because a reset takes it out of the screen. */
     private fun web(browser: ActivityController<BrowserActivity>) = webViews.getOrPut(browser.get()) {

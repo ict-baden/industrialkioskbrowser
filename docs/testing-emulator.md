@@ -77,14 +77,20 @@ Chromium build of WebView 162. Test server on the host that logs every request w
 | Server back, but 503 for 40 s | pass | Error page stayed, page appeared by itself after the third try; with 503 right at the start the server's own page is shown, as before |
 | Network switched off, then on | pass | Page there 3 s later (observation #41 of the first run is settled) |
 | Form sent while the server was down | pass | Reloaded with GET and without the form data, "back" leads to the form |
+| Server back, and the answer is a file, an HTTP 204 or a sign-in (HTTP authentication) | pass | Watched for almost six minutes each: requested once, one file, one sign-in dialog, although nobody touched the device |
 | [`idle`](configuration.md#idle) 1 minute, `clearData`, page that keeps writing cookie and local storage | pass, also 162 | Notice after 45 s, start page after 60 s without cookie and storage, "back" opens the menu, no second reset in the next two minutes |
 | Device asleep for 75 s | pass | Start page right after waking up, no notice |
 | Scan while the notice counts down | pass | Notice gone, code in the focused field |
 | 74 s of typing on the on-screen keyboard only; selection list open for 36 s | pass | No notice while typing; the time starts again when the list closes |
+| First use of the session on the on-screen keyboard, in a field with `autofocus`, the page never touched | pass | Notice and reset after the minute |
 | Menu left open | pass | Closed by the reset |
+| Settings left open for 72 s, then "back" | pass | New session right away, signed out |
 | Page that calls `scanner.busy()` all the time | pass | No reset in 100 s |
 | App killed in the background, reopened after the time | pass (162) | Start page, signed out |
+| *Force stop* while signed in, started again at once | pass | Signed out; a new configuration in between keeps the sign-in |
 | Update from the release 1.0.1 to 1.1.0 (release builds, signed with the debug key for the test) with two profiles, passwords, branding, resources and an injection | pass | Stored configuration unchanged, profile opens at the start in its colours and language, admin password still valid. With the server down the error page then reloads by itself, although the configuration does not mention `autoRetry` |
+| `config.json` without the second copy, as 1.0.1 leaves it; emptied after the next start | pass | The copy is there after the first start, and the configuration comes back from it |
+| `config.json` empty, no copy, nothing can be written | pass | The app starts with the demo profile every time; once it can write again it goes on normally |
 | `INSTALL_CONFIG` with the command from [Deployment](deployment.md#broadcast-intent-stagenow-adb), copied as it is, and with an `ICTZ1:` text without quotes | pass | `result=-1`; the command documented before gave `result=3`, `Invalid JSON` |
 | Scan queue with `scanner.busy()` on port 8767, the port of the start URL ([scenarios 3 and 5](testing-scan-queue.md#scenarios)) | pass | 10 of 10 and 5 of 5 scans saved, in order |
 | HTTP authentication, then a reset with `clearData` | 162: pass, 124: signed in still | [Limitations](limitations.md#security-trade-offs-for-intranets) |

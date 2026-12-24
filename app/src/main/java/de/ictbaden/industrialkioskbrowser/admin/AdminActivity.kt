@@ -150,7 +150,7 @@ class AdminActivity : AppCompatActivity() {
     }
 
     /** The browser underneath must not take the time in here for a time without use. */
-    override fun onUserInteraction() = IdleClock.touch()
+    override fun onUserInteraction() = IdleClock.touchAbove()
 
     private fun render() {
         val config = store.config

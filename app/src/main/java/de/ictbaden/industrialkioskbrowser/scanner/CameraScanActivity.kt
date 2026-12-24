@@ -163,7 +163,7 @@ class CameraScanActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    override fun onUserInteraction() = IdleClock.touch()
+    override fun onUserInteraction() = IdleClock.touchAbove()
 
     private fun readerOptions() = BarcodeReader.Options(
         formats = Symbologies.toZxing(settings.symbologies).mapNotNull { name ->

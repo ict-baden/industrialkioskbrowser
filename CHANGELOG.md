@@ -70,7 +70,8 @@ behaves differently than in 1.0.1 is marked **Behaviour change** below; check th
 - **Reset after a time without use** for devices several people share: with `idle.minutes` the browser starts a new
   session with the start page when nobody has touched it, typed or scanned for that long, with `idle.clearData` also
   without cookies, cache and web storage. A countdown (`idle.warnSeconds`) warns before, and any use keeps the session;
-  waiting scans and a page that calls `scanner.busy()` hold it. Off by default. The template
+  waiting scans and a page that calls `scanner.busy()` hold it. After a start of the app nobody knows who was there
+  last, so with `idle.clearData` the first session starts without this data as well. Off by default. The template
   `examples/kiosk-single-app.json` has it on, with 10 minutes. See [Configuration](docs/configuration.md#idle).
 - **Managed configuration: `allow_list`** limits the profile of the simple mode (`start_url`, `kiosk_mode`) to the
   hosts you name, separated by commas. So far that took the complete JSON configuration, and in a kiosk set up with the

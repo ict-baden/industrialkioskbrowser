@@ -2,6 +2,7 @@ package de.ictbaden.industrialkioskbrowser.web
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
@@ -175,7 +176,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private val clientCertAliases = ConcurrentHashMap<String, String>()
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        used() // in another app
+        // In another app, where nobody sees a use. Whoever brings a file has been at work, otherwise the time decides.
+        if (result.resultCode == Activity.RESULT_OK || !IdleClock.isOver) used()
         fileChooserCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         fileChooserCallback = null
     }
@@ -284,10 +286,13 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         // The new session is created with the new language; without this it only changed on the profile list.
         if (current.global.language != config.global.language) AppLanguage.apply(current.global.language)
         scanQueue.close()
-        if (updated != null) startActivity(intent)
+        if (updated != null) startAgain()
         finish()
         return true
     }
+
+    /** The session goes on in a new screen, so whoever is signed in stays signed in. */
+    private fun startAgain() = startActivity(Intent(intent).putExtra(EXTRA_GOES_ON, true))
 
     private fun withoutPasswords(config: AppConfig) = config.global.copy(adminPasswordHash = null, exitPasswordHash = null)
 
@@ -323,12 +328,18 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         val afterIdle = (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IDLE_RESET, false)) ||
             idlePolicy.isOver(SystemClock.elapsedRealtime(), IdleClock.lastUse)
         when {
-            afterIdle -> IdleClock.clear()
+            // The rules of the session before count, too: another profile was opened after its time.
+            afterIdle || IdleClock.isOver -> IdleClock.clear()
             // Opened from the profile list shortly before the time is over: no countdown for whoever has just tapped it.
             savedInstanceState == null && IdleClock.lastUse != null -> IdleClock.touch()
         }
-        // This intent starts the session again after a new configuration, and that must not sign anybody out.
+        // The same session once more, brought back by Android or started by [startAgain]: that must not sign anybody out.
+        val goesOn = savedInstanceState != null || intent.getBooleanExtra(EXTRA_GOES_ON, false)
+        // After a start of the app the last user may be long gone. Nobody knows, so the data goes as after the time without use.
+        val deleteData = idlePolicy.isOn && profile.idle.clearData && (afterIdle || !(goesOn || IdleClock.knowsData))
+        IdleClock.open(idlePolicy, knowsData = deleteData || IdleClock.knowsData || (goesOn && IdleClock.lastUse != null))
         intent.removeExtra(EXTRA_IDLE_RESET)
+        intent.removeExtra(EXTRA_GOES_ON)
 
         setContentView(R.layout.activity_browser)
         toolbar = findViewById(R.id.toolbar)
@@ -366,7 +377,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         scannerWanted = profile.scanner.enabled
         applyKioskSettings()
 
-        webView = KioskWebView(this).apply { if (idlePolicy.isOn) onTyped = IdleClock::touch }
+        webView = KioskWebView(this).apply { if (idlePolicy.isOn) onTyped = { mainHandler.post(::used) } }
         findViewById<ViewGroup>(R.id.webContainer).addView(
             webView,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -384,7 +395,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         }
 
         if (savedInstanceState == null || afterIdle || webView.restoreState(savedInstanceState) == null) {
-            clearDataAndStart(everything = afterIdle && profile.idle.clearData)
+            clearDataAndStart(everything = deleteData)
         } else if (statusPageShown()) {
             // Of an error page the WebView restores the entry but not the content: a white page without a button.
             failedUrl = savedInstanceState.getString(STATE_FAILED_URL)
@@ -783,6 +794,12 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     /** Every scan source ends here: format, confirm with the scan tone, then deliver now or queue. */
     @VisibleForTesting
     internal fun onScan(raw: ScanResult) {
+        if (IdleClock.isOver && !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            // From the camera, left open above this screen: the scan belongs to the next user, and this session ends
+            // as soon as he comes back to the browser.
+            scansDropped(listOf(raw), ScanQueue.DropReason.CLOSED)
+            return
+        }
         used()
         // scanner.data: prefix, suffix, rules … – for every scanner, not only the camera.
         val formatted = try {
@@ -1279,7 +1296,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.e(TAG, "WebView renderer gone (crash=${detail.didCrash()}), restarting session")
-            startActivity(intent)
+            startAgain()
             finish()
             return true
         }
@@ -1348,6 +1365,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         /** This session starts because nobody has used the one before (`idle`). */
         @VisibleForTesting
         internal const val EXTRA_IDLE_RESET = "idle_reset"
+
+        /** This session is the one before, started again ([startAgain]). */
+        private const val EXTRA_GOES_ON = "goes_on"
 
         /** "Back" this often within this time opens the menu, whatever the page does with it. */
         private const val BACK_PRESSES_FOR_MENU = 5

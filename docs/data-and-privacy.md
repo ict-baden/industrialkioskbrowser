@@ -33,7 +33,7 @@ In the app's private storage, which other apps cannot read:
 | `files/config.json` | The [configuration](configuration.md), including resources (logos, CSS, JS). Passwords only as salted PBKDF2 hashes. `config.json.bak` next to it is a second copy; `config.json.broken` is a damaged file that could not be read. |
 | `shared_prefs/provisioning.xml` | Which configuration sources were applied already, the last provisioning error and the notes on the last configuration (field names, no values). |
 | `shared_prefs/admin_gate.xml` | How many wrong passwords were entered in a row and until when the check is locked – separately for the dialogs, broadcasts and files. No passwords. |
-| Cookies, cache, web storage, service workers | Like any browser, for the configured web apps. Cleared when a profile with `clearCookiesOnStart` / `clearCacheOnStart` opens and, with `idle.clearData`, after a time without use; service workers and their caches only with both and Android System WebView 133 or newer ([Profiles](configuration.md#profiles)). |
+| Cookies, cache, web storage, service workers | Like any browser, for the configured web apps. Cleared when a profile with `clearCookiesOnStart` / `clearCacheOnStart` opens and, with `idle.clearData`, after a time without use and after a start of the app; service workers and their caches only with both and Android System WebView 133 or newer ([Profiles](configuration.md#profiles)). |
 | `cache/` | Copies of the sounds in the configuration (`res:…`), so that Android can play them. |
 
 **Downloads** from web apps (only if `allowDownloads` is on) are in the app's folder of the shared storage,
@@ -101,6 +101,6 @@ On the device, the browser exchanges broadcasts with scanner services and the MD
   cache, local storage and IndexedDB. Service workers and what they keep in their caches (Cache Storage,
   used by web apps that also work offline) are deleted with it from Android System WebView 133 on; an older
   WebView offers no way to delete them, so they stay on the device (before 1.1.0 they always did).
-- [`idle`](configuration.md#idle) with `clearData` does the same when nobody has used the browser for the time you set
-  (since 1.1.0). Downloaded files stay.
+- [`idle`](configuration.md#idle) with `clearData` does the same when nobody has used the browser for the time you set,
+  and when the profile opens for the first time after a start of the app (since 1.1.0). Downloaded files stay.
 - Android *Settings → Apps → Industrial Kiosk Browser → Storage → Clear storage*, or uninstalling the app, removes all of it.
