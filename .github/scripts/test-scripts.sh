@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Probiert die Skripte der Workflows mit Wegwerf-Ordnern und Attrappen aus: whatsnew.sh, run-tests.sh, check-manifest.sh.
+# Probiert die Skripte der Workflows mit Wegwerf-Ordnern und Attrappen aus: whatsnew.sh, run-tests.sh, check-manifest.sh,
+# no-release.py.
 # Läuft in build.yml und lokal (Git Bash):
 #
 #   .github/scripts/test-scripts.sh
@@ -95,3 +96,15 @@ check "Manifest ohne Upload-Backend, WebView abgemeldet" gut "$(manifest good)"
 check "Manifest mit Upload-Backend" schlecht "$(manifest upload)"
 check "Manifest mit MetricsOptOut=false" schlecht "$(manifest off)"
 check "Manifest ohne MetricsOptOut" schlecht "$(manifest missing)"
+
+# --- no-release.py: welcher gemergte Pull Request keine Version veröffentlicht ---
+reason() { # Autor, Titel, Labels als JSON
+  python3 "$scripts/no-release.py" <<< "{\"user\":{\"login\":\"$1\"},\"title\":\"$2\",\"labels\":$3}"
+}
+marked="ist als „kein Release“ markiert"
+check "ein gewöhnlicher Pull Request veröffentlicht" "" "$(reason mitglied "Fehler behoben" '[{"name":"bug"}]')"
+check "Dependabot nie, auch wenn das Label im Repository fehlt" "kommt von Dependabot" "$(reason 'dependabot[bot]' "Bump the gradle group" '[{"name":"dependencies"}]')"
+check "Label kein-release" "$marked" "$(reason mitglied "Doku" '[{"name":"bug"},{"name":"kein-release"}]')"
+check "Vermerk im Titel" "$marked" "$(reason mitglied "Aufgeräumt [kein Release]" '[]')"
+check "gelöschtes Konto" "" "$(python3 "$scripts/no-release.py" <<< '{"user":null,"title":"Alt","labels":[]}')"
+check "eine Antwort, die kein Pull Request ist, bricht ab" 1 "$(python3 "$scripts/no-release.py" <<< '{"message":"Not Found"}' > /dev/null 2>&1; echo $?)"

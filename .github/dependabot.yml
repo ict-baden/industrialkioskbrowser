@@ -1,6 +1,6 @@
 version: 2
-# Label „kein-release“: Ein gemergter Pull Request ginge sonst als neue Version an alle Geräte aus Google Play
-# (auto-release.yml). Updates sammeln sich auf main und kommen mit dem nächsten Release.
+# Der Merge eines Updates veröffentlicht keine Version (auto-release.yml erkennt Dependabot), das Label „kein-release“
+# zeigt es am Pull Request. Updates sammeln sich auf main und kommen mit dem nächsten Release an die Geräte.
 updates:
   - package-ecosystem: gradle
     directory: "/"

@@ -166,7 +166,7 @@ the tag `vX.Y.Z`, starts the full build for it and raises `versionName` on `main
 - **No release:** put `[kein Release]` into the title of the pull request or give it the label `kein-release`, both
   *before* merging. Direct pushes to `main` never release, nor do changes only to documentation (`*.md`, `docs/`, `LICENSE`)
   or only below `.github/`. What has been merged that way goes out with the next release.
-- **Dependabot** sets the label itself (`.github/dependabot.yml`), so library updates wait for the next release.
+- **Dependabot:** its pull requests never release, with or without the label. Library updates wait for the next release.
 - **Larger step** (1.0.x to 1.1.0): raise `versionName` by hand before merging; the workflow only counts the last number up.
 - **By hand:** *Actions → Auto-Release → Run workflow*, or `gh workflow run auto-release.yml --ref main`. This releases
   the current state of `main`, for example after direct pushes.

@@ -5,7 +5,8 @@
 # Produktion) -> versionName auf main steigt auf die nächste Patch-Version.
 #
 # Kein Release gibt es für direkte Pushs auf main, für reine Doku (paths-ignore wie in build.yml), für Änderungen nur unter
-# .github/ (Workflows, Dependabot) und für Pull Requests mit „[kein Release]“ im Titel oder dem Label „kein-release“.
+# .github/ (Workflows), für Pull Requests von Dependabot und für solche mit „[kein Release]“ im Titel oder dem Label
+# „kein-release“ (.github/scripts/no-release.py).
 # Beschrieben in docs/play-store.md („Automatic release“) und CONTRIBUTING.md.
 # Von Hand: Actions -> Auto-Release -> Run workflow. Das veröffentlicht den aktuellen Stand von main.
 # Größerer Versionssprung: versionName vor dem Merge von Hand anheben; der Automatismus zählt nur die letzte Stelle hoch.
@@ -54,9 +55,8 @@ jobs:
               | jq -c --arg sha "$GITHUB_SHA" '[.[] | select(.merged_at != null and .merge_commit_sha == $sha)][0] // empty')
             if [ -z "$pr" ]; then echo "Kein gemergter Pull Request (direkter Push): kein Release."; exit 0; fi
             title=$(jq -r .title <<<"$pr"); number=$(jq -r .number <<<"$pr")
-            if jq -e '[.labels[].name] | index("kein-release")' <<<"$pr" > /dev/null || [[ "$title" == *"[kein Release]"* ]]; then
-              echo "Pull Request #$number ist als „kein Release“ markiert."; exit 0
-            fi
+            reason=$(python3 .github/scripts/no-release.py <<<"$pr")
+            if [ -n "$reason" ]; then echo "Pull Request #$number $reason."; exit 0; fi
           fi
 
           v=$(grep -oP 'versionName = .*?"\K[0-9]+\.[0-9]+\.[0-9]+(?=")' app/build.gradle.kts)
