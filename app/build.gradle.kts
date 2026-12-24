@@ -83,6 +83,9 @@ android {
             all {
                 // Screenshot tests (docs images) only run on request: ./gradlew recordRoborazziDebug -Pscreenshots
                 if (!project.hasProperty("screenshots")) it.exclude("**/screenshots/**")
+                // All tests share one process, and Robolectric keeps part of every screen a test has opened: the 512 MB
+                // Gradle gives by default were used up (OutOfMemoryError, reported as a crash of the test process).
+                it.maxHeapSize = "1536m"
             }
         }
     }
