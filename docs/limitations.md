@@ -98,6 +98,11 @@ These are deliberate, because many warehouse and production web apps run in an i
     redirect loop, for example). One exception: when such a retry is answered with
     502, 503 or 504, because the application behind the server is still starting, the error page stays
     and keeps trying – also without `showHttpErrors`.
+  - Every other answer ends it, also one that is no page: a download starts once, a sign-in dialog or the question for
+    a client certificate appears once, an answer without content (HTTP 204) is not asked for again. The error page
+    then stays until someone moves on; *Try again* asks once more. When the server takes the connection but does not
+    answer, the page is requested a second time after five minutes, then only by a tap, a new network or when the
+    device is switched on again.
   - The page is requested as with *Try again*: when the connection broke while a form was being sent, its
     address is loaded without the form data. The form is not sent a second time; whether the server had
     received it before, only the web app can tell.

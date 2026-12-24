@@ -80,8 +80,9 @@ behaves differently than in 1.0.1 is marked **Behaviour change** below; check th
   again, for example after a restart of the server at night; so far every device waited for a tap unless its own network
   had been gone, and even then it tried only once. The app checks with a TCP connection without any data, first after 5
   seconds, later once a minute, and loads the page only when the server is there. The built-in error page says so; own
-  templates can with `{{auto}}`. **Behaviour change:** this is on by default; `errorPages.autoRetry: false`, also in the
-  profile settings, brings back the old behaviour. See [Limitations](docs/limitations.md#navigation-and-kiosk).
+  templates can with `{{auto}}`. A download or a sign-in dialog is an answer as well and appears once. **Behaviour
+  change:** this is on by default; `errorPages.autoRetry: false`, also in the profile settings, brings back the old
+  behaviour. See [Limitations](docs/limitations.md#navigation-and-kiosk).
 - **Messages for file fields:** tapping `<input type="file">` did nothing when `allowFileUpload` is off or the device has
   no app to choose files. It now shows `IKB-0015` or `IKB-0016`.
 - **Proof of origin for the SBOM and the checksums** of a release, as there was for the APK and the App Bundle

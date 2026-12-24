@@ -14,6 +14,9 @@ import de.ictbaden.industrialkioskbrowser.web.NetworkRetry.Reload
  * the error page does not flicker and the history does not grow. Where that check cannot tell (proxy), the page
  * itself is loaded, once a minute at most.
  *
+ * The aim is an answer, not a page: a download, a sign-in dialog or an answer without content leaves the error page on
+ * screen, and asking again would download, ask or book once more ([stop], [pageFinished]).
+ *
  * Works while the browser is in front and the error page is on screen ([Host.retryUrl]). Main thread only.
  */
 class ErrorPageRetry(private val host: Host) {
@@ -38,11 +41,15 @@ class ErrorPageRetry(private val host: Host) {
     var loading = false
         private set
 
+    /** How often the page was asked for from this error page, by whomever, without anything coming of it so far. */
+    private var loads = 0
+
     /** The error page appears. */
     fun failed(reload: Reload) {
         if (!loading) attempts = 0
         cancel()
         loading = false
+        loads = 0
         this.reload = reload
         failedAt = SystemClock.uptimeMillis()
         next()
@@ -53,19 +60,30 @@ class ErrorPageRetry(private val host: Host) {
         cancel()
         loading = false
         attempts = 0
-        if (reload == Reload.WHEN_SERVER_ANSWERS) handler.postDelayed(attemptNow, LOAD_LIMIT_MS)
+        started()
     }
 
-    /** Another page was asked for: nothing may pull the user back. */
+    /**
+     * Another page was asked for: nothing may pull the user back. Or the server has answered with something that
+     * is no page, a download or the question who is there.
+     */
     fun stop() {
         cancel()
         loading = false
+        loads = 0
         reload = Reload.NEVER
     }
 
-    /** A page has finished loading; [failed] comes before that. */
-    fun pageFinished() {
-        loading = false
+    /**
+     * Loading is over; [failed] comes before that. [withoutPage]: the error page is still there, because the answer has
+     * no content (HTTP 204) or somebody stopped it.
+     */
+    fun pageFinished(withoutPage: Boolean) {
+        when {
+            !withoutPage -> loading = false
+            loads == 1 -> stop()
+            // With more than one this is an older load, broken off by the one on its way.
+        }
     }
 
     fun resumed() {
@@ -95,10 +113,19 @@ class ErrorPageRetry(private val host: Host) {
         handler.removeCallbacks(attemptNow)
     }
 
+    /**
+     * The page is asked for. A server that takes the connection and never answers gets a second chance, once per error
+     * page. Late, because a slow one must be able to finish.
+     */
+    private fun started() {
+        if (loads++ == 0 && reload == Reload.WHEN_SERVER_ANSWERS) handler.postDelayed(attemptNow, LOAD_LIMIT_MS)
+    }
+
     private fun attempt() {
         val url = host.retryUrl() ?: return
         if (reload != Reload.WHEN_SERVER_ANSWERS) {
             Log.i(TAG, "Network is available again, loading the page once more")
+            started()
             host.load(url)
             return
         }
@@ -116,8 +143,7 @@ class ErrorPageRetry(private val host: Host) {
             else -> {
                 Log.i(TAG, "Loading the page behind the error page again")
                 loading = true
-                // A server that takes the connection and never answers. Long, because a slow one must be able to finish.
-                handler.postDelayed(attemptNow, LOAD_LIMIT_MS)
+                started()
                 host.load(url)
             }
         }

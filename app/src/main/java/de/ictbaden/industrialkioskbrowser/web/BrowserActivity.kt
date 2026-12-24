@@ -664,6 +664,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             // A link or form answered with a file: no page follows.
             scanQueue.navigationAbandoned()
+            pageRetry.stop()
             download(url, userAgent, contentDisposition, mimeType)
         }
         installBridge()
@@ -770,8 +771,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     }
 
     /** Status pages are data loads: depending on the WebView the entry reports BASE_URL (history URL) or a data: URL. */
-    private fun isStatusEntry(item: WebHistoryItem) =
-        listOf(item.url, item.originalUrl).any { it != null && (BackNavigation.isStatusPage(it) || it.startsWith("data:")) }
+    private fun isStatusEntry(item: WebHistoryItem) = listOf(item.url, item.originalUrl).any { it != null && isStatusUrl(it) }
+
+    private fun isStatusUrl(url: String) = BackNavigation.isStatusPage(url) || url.startsWith("data:")
 
     private fun statusPageShown() =
         BackNavigation.isStatusPage(webView.url) || webView.copyBackForwardList().currentItem?.let(::isStatusEntry) == true
@@ -1052,6 +1054,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             proceedWithAlias(request, it)
             return
         }
+        pageRetry.stop() // the server answers, now somebody has to
         KeyChain.choosePrivateKeyAlias(
             this,
             { alias ->
@@ -1171,7 +1174,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onPageFinished(view: WebView, url: String) {
             progress.isVisible = false
-            pageRetry.pageFinished()
+            pageRetry.pageFinished(withoutPage = !isStatusUrl(url) && statusPageShown())
             if (isForeign(url)) return // on the way out, no injections for it
             titleView.text = view.title?.takeIf { it.isNotBlank() && !it.startsWith("data:") } ?: url
             updateNavigation()
@@ -1259,6 +1262,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
                 handler.cancel()
                 return
             }
+            pageRetry.stop() // the server answers, now somebody has to; another try would bring up another dialog
             Dialogs.credentials(this@BrowserActivity, host) { credentials ->
                 if (credentials == null) handler.cancel() else handler.proceed(credentials.first, credentials.second)
             }

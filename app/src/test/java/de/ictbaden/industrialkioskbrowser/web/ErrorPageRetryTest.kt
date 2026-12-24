@@ -1,5 +1,6 @@
 package de.ictbaden.industrialkioskbrowser.web
 
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
@@ -7,7 +8,9 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Looper
 import android.view.ViewGroup
+import android.webkit.ClientCertRequest
 import android.webkit.FakeWebResourceError
+import android.webkit.HttpAuthHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -35,10 +38,14 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowWebView
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
+import java.security.PrivateKey
+import java.security.cert.X509Certificate
 import java.time.Duration
 
 /** Remembers every address that was loaded, not only the last one. */
@@ -75,6 +82,7 @@ class ErrorPageRetryTest {
         ConfigStore.reset()
         File(context.filesDir, "config.json").delete()
         RecordingWebView.loaded.clear()
+        ShadowDialog.reset()
         ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(300, 10) }
         ShadowMediaPlayer.setCreateListener { _: MediaPlayer, _: ShadowMediaPlayer -> tones++ }
         Reachability.check = { url, onAnswer ->
@@ -257,16 +265,118 @@ class ErrorPageRetryTest {
     }
 
     @Test
-    fun `a server that takes the connection and does not answer gets another chance`() {
+    fun `a server that takes the connection and does not answer gets another chance, but only one`() {
         open()
-        fail()
-        shadowOf(webView).pushEntryToHistory(StatusPage.BASE_URL) // still on screen while the page is on its way
+        failAndStay()
         answer = Answer.YES
         idle(5_000)
         idle(ErrorPageRetry.LOAD_LIMIT_MS - 1)
         assertEquals("a slow page must be able to finish", 1, loaded().size)
         idle(1)
         assertEquals(2, loaded().size)
+        idle(HOUR)
+        assertEquals(2, loaded().size)
+        // Whoever switches the device on or brings it to another network gets a try, as in 1.0.1.
+        browser.pause().resume()
+        idle(HOUR)
+        assertEquals(3, loaded().size)
+    }
+
+    @Test
+    fun `the second chance goes on waiting where the first one stopped`() {
+        open()
+        failAndStay()
+        answer = Answer.YES
+        idle(5_000 + ErrorPageRetry.LOAD_LIMIT_MS)
+        assertEquals(2, loaded().size)
+        client.onPageFinished(webView, FAILED) // the first load, broken off by the second
+        // The server is there now, its application is not.
+        http(503)
+        assertTrue(BackNavigation.isStatusPage(webView.url))
+        assertEquals(1, tones)
+        idle(10_000)
+        assertEquals(3, loaded().size)
+    }
+
+    @Test
+    fun `a download is the answer, it does not come again`() {
+        val downloads = shadowOf(context.getSystemService(DownloadManager::class.java))
+        for (byHand in listOf(false, true)) {
+            open()
+            failAndStay()
+            answer = Answer.YES
+            if (byHand) client.shouldOverrideUrlLoading(webView, request(StatusPage.RETRY_URL)) else idle(5_000)
+            assertEquals(1, loaded().size)
+            shadowOf(webView).downloadListener.onDownloadStart(FAILED, "test-agent", null, "text/csv", 0)
+            idle(HOUR)
+            network()
+            browser.pause().resume()
+            idle(HOUR)
+            assertEquals("by hand: $byHand", 1, loaded().size)
+            assertEquals(if (byHand) 2 else 1, downloads.requestCount)
+            browser.pause().stop().destroy()
+            RecordingWebView.loaded.clear()
+        }
+    }
+
+    @Test
+    fun `one sign-in dialog, however long nobody answers it`() {
+        open()
+        failAndStay()
+        answer = Answer.YES
+        idle(5_000)
+        assertEquals(1, loaded().size)
+        client.onReceivedHttpAuthRequest(webView, ReflectionHelpers.callConstructor(HttpAuthHandler::class.java), "wms.example.com", "WMS")
+        idle(HOUR)
+        browser.pause().resume()
+        idle(HOUR)
+        assertEquals(1, loaded().size)
+        assertEquals(1, ShadowDialog.getShownDialogs().size)
+
+        // Somebody has signed in, and the connection breaks again: this is a new error page.
+        fail()
+        idle(5_000)
+        assertEquals(2, loaded().size)
+    }
+
+    @Test
+    fun `nor does the question for a client certificate`() {
+        open()
+        failAndStay()
+        answer = Answer.YES
+        idle(5_000)
+        client.onReceivedClientCertRequest(webView, object : ClientCertRequest() {
+            override fun getKeyTypes() = arrayOf("RSA")
+            override fun getPrincipals() = null
+            override fun getHost() = "wms.example.com"
+            override fun getPort() = 443
+            override fun proceed(privateKey: PrivateKey?, chain: Array<X509Certificate>?) = Unit
+            override fun ignore() = Unit
+            override fun cancel() = Unit
+        })
+        // Android shows its own screen, and the browser comes back afterwards.
+        browser.pause().resume()
+        idle(HOUR)
+        assertEquals(1, loaded().size)
+    }
+
+    @Test
+    fun `an answer without content is not asked for again`() {
+        // HTTP 204: an address that prints or books something, for example. The WebView only reports the end of loading.
+        for (errorPages in listOf(ErrorPageSettings(), ErrorPageSettings(autoRetry = false))) {
+            open(errorPages)
+            failAndStay()
+            answer = Answer.YES
+            if (errorPages.autoRetry) idle(5_000) else network().also { idle(1_500) }
+            assertEquals(1, loaded().size)
+            client.onPageFinished(webView, FAILED)
+            idle(HOUR)
+            network()
+            idle(HOUR)
+            assertEquals("$errorPages", 1, loaded().size)
+            browser.pause().stop().destroy()
+            RecordingWebView.loaded.clear()
+        }
     }
 
     @Test
@@ -311,6 +421,12 @@ class ErrorPageRetryTest {
         assertTrue(BackNavigation.isStatusPage(webView.url))
     }
 
+    /** The error page is still on screen while the page is on its way. */
+    private fun failAndStay() {
+        fail()
+        shadowOf(webView).pushEntryToHistory(StatusPage.BASE_URL)
+    }
+
     /** The server answers with an error page of its own. */
     private fun http(status: Int) {
         webView.loadUrl(ANSWERED)
@@ -348,6 +464,7 @@ class ErrorPageRetryTest {
     private companion object {
         const val START = "https://wms.example.com/app"
         const val FAILED = "https://wms.example.com/pick/7"
+        const val HOUR = 3_600_000L
 
         /** Only so that the shadow WebView shows no status page any more. */
         const val ANSWERED = "https://wms.example.com/answered"
