@@ -7,8 +7,10 @@ import android.content.Intent
 import android.content.RestrictionsManager
 import android.os.Bundle
 import android.os.Looper
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.Profile
 import de.ictbaden.industrialkioskbrowser.provisioning.ConfigReceiver
@@ -24,6 +26,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.time.Duration
 
@@ -131,7 +134,14 @@ class MainActivityTest {
     fun `after Exit the next start counts as a new one`() {
         ConfigStore.get(context).update { it.upsert(kiosk) }
         assertEquals("kiosk", opened(start()))
-        MainActivity.onExit()
+        val intent = Intent(context, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_PROFILE_ID, "kiosk")
+        val browser = Robolectric.buildActivity(BrowserActivity::class.java, intent).setup().get()
+        browser.showMenu()
+        val exit = ArrayList<View>()
+        ShadowDialog.getLatestDialog().window!!.decorView.findViewsWithText(exit, context.getString(R.string.action_exit), View.FIND_VIEWS_WITH_TEXT)
+        (exit.single().parent as View).performClick()
+        idle()
+        assertTrue(browser.isFinishing)
         assertEquals("kiosk", opened(start()))
     }
 
