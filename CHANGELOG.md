@@ -68,6 +68,8 @@
   every scan. The type is now read from the identifiers of the Honeywell service. **Behaviour change:** rules that had no
   effect on these devices so far apply now. Written from the Honeywell documentation, not yet tested on a device. The
   generic broadcast understands AIM identifiers (`]E0`, `]C1`) as well.
+- **A sound file the device cannot play** (`sounds.scanOk`, `sounds.error`) crashed the app with every scan; it is now
+  skipped. A new sound of the same name and size is played instead of the old one.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
   `{`, `}`, `[` or `]`.
 - NFC: a tag read while the scanner is off no longer beeps and vibrates as if it had been entered.

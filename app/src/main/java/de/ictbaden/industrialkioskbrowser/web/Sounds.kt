@@ -8,6 +8,8 @@ import android.media.MediaPlayer
 import android.util.Log
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.sin
@@ -17,6 +19,9 @@ import kotlin.math.sin
  * (an audio file from the configuration's resources).
  */
 class Sounds(private val context: Context, private val config: AppConfig) {
+
+    /** Kept until they are through; a player nobody refers to can be collected in the middle of its sound. */
+    private val playing = mutableSetOf<MediaPlayer>()
 
     fun play(spec: String) {
         val value = spec.trim()
@@ -71,15 +76,41 @@ class Sounds(private val context: Context, private val config: AppConfig) {
             Log.w(TAG, "Unknown sound resource \"$name\"")
             return
         }
-        val file = File(context.cacheDir, "sound-${name.hashCode()}-${resource.bytes.size}")
-        if (!file.exists()) file.writeBytes(resource.bytes)
-        MediaPlayer().apply {
-            setDataSource(file.path)
-            setOnCompletionListener { it.release() }
-            setOnErrorListener { player, _, _ -> player.release(); true }
-            prepare()
-            start()
+        // A file the device cannot play must not crash the app: the sound comes with every scan.
+        val player = MediaPlayer()
+        try {
+            player.setOnPreparedListener { it.start() }
+            player.setOnCompletionListener(::release)
+            player.setOnErrorListener { failed, what, extra ->
+                Log.w(TAG, "Sound \"$name\" cannot be played ($what, $extra)")
+                release(failed)
+                true
+            }
+            playing += player
+            player.setDataSource(cached(resource.bytes).path)
+            player.prepareAsync()
+        } catch (e: Exception) {
+            Log.w(TAG, "Sound \"$name\" cannot be played", e)
+            release(player)
         }
+    }
+
+    private fun release(player: MediaPlayer) {
+        playing -= player
+        player.release()
+    }
+
+    /**
+     * The sound as a file, named after its content: another sound of the same length under the same name is another
+     * file. Written aside first, so that an interrupted write leaves no half file that would be used from then on.
+     */
+    private fun cached(bytes: ByteArray): File {
+        val file = File(context.cacheDir, fileName(bytes))
+        if (file.exists()) return file
+        val tmp = File(context.cacheDir, "${file.name}.tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(file)) throw IOException("${file.name} cannot be written")
+        return file
     }
 
     private fun sine(hz: Int, ms: Int): ShortArray {
@@ -98,6 +129,9 @@ class Sounds(private val context: Context, private val config: AppConfig) {
                 value.startsWith(AppConfig.RES_PREFIX) ||
                 (value.startsWith("tone:") && parseTones(value.removePrefix("tone:")) != null)
         }
+
+        internal fun fileName(bytes: ByteArray): String =
+            "sound-" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
         fun parseTones(spec: String): List<Pair<Int, Int>>? {
             val numbers = spec.split(':').map { it.trim().toIntOrNull() ?: return null }

@@ -255,7 +255,7 @@ An injection that fails is reported in the browser console and does not stop the
   the built-in error page is used (see [image](images/screen-error.png)).
 - `showHttpErrors` – also replaces the server's error pages (HTTP ≥ 400).
 - Sounds: `none`, `beep`, `error`, `tone:<Hz>:<ms>[:<Hz>:<ms>…]` or `res:<name>`
-  (audio file). `error` plays on error pages and blocked pages.
+  (audio file; one the device cannot play stays silent). `error` plays on error pages and blocked pages.
 
 ## `kiosk`
 
