@@ -209,6 +209,12 @@
     <string name="orientation_auto">Automática</string>
     <string name="orientation_portrait">Vertical</string>
     <string name="orientation_landscape">Horizontal</string>
+    <string name="section_idle">Inactividad</string>
+    <string name="idle_minutes">Restablecer tras (minutos)</string>
+    <string name="idle_warn_seconds">Aviso previo (segundos)</string>
+    <string name="idle_clear_data">Borrar sesión y datos</string>
+    <string name="idle_clear_data_summary">Cookies, caché y almacenamiento de todos los perfiles</string>
+    <string name="value_off">Desactivado</string>
     <string name="section_display">Visualización</string>
     <string name="viewport_mode">Ancho de página</string>
     <string name="viewport_page">Según la página</string>
@@ -399,4 +405,11 @@
         <item quantity="many">%d escaneos en espera</item>
         <item quantity="other">%d escaneos en espera</item>
     </plurals>
+    <string name="idle_title">¿Sigue ahí?</string>
+    <plurals name="idle_message">
+        <item quantity="one">La página se restablecerá en %d segundo.</item>
+        <item quantity="many">La página se restablecerá en %d segundos.</item>
+        <item quantity="other">La página se restablecerá en %d segundos.</item>
+    </plurals>
+    <string name="idle_continue">Continuar</string>
 </resources>

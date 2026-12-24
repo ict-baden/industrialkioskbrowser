@@ -160,6 +160,8 @@ form.addEventListener('submit', async (event) => {
   very next scan already – the app checks this when the handler returns.
 - A scan handled with `preventDefault()` starts no wait of its own; call `busy()` when the handling
   takes time.
+- `busy()` also holds a reset for inactivity ([`idle`](configuration.md#idle)). For work that takes minutes without a
+  touch call `busy(120000)` and repeat it in time: two minutes are the most one call can hold.
 - Without the JavaScript API (other hosts, a port the allow list does not name) the queue still waits for page loads
   and sent forms; only `busy()` is missing.
 - A scan that finds no focused field waits until one has the focus. Pages that handle the scan

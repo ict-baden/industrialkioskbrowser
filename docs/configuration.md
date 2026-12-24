@@ -14,7 +14,8 @@ checked against the app by the automated tests.
 - [`global`](#global) – passwords, kiosk, branding
 - [Profiles](#profiles) – start URL, allow list, basics
 - [`viewport`](#viewport) · [`keyboard`](#keyboard) · [`injections`](#injections) ·
-  [`errorPages` and `sounds`](#errorpages-and-sounds) · [`kiosk`](#kiosk) · [`scanner`](#scanner) ·
+  [`errorPages` and `sounds`](#errorpages-and-sounds) · [`kiosk`](#kiosk) · [`idle`](#idle) (shared devices) ·
+  [`scanner`](#scanner) ·
   [`scanner.camera`](#scannercamera) · [`scanner.ocr`](#scannerocr) (text recognition) ·
   [`scanner.nfc`](#scannernfc) · [`scanner.queue`](#scannerqueue) (scans while the page is busy) ·
   [`scanner.data`](#scannerdata) (scan data formatting)
@@ -55,6 +56,7 @@ checked against the app by the automated tests.
       "errorPages": { "showHttpErrors": false, "autoRetry": true },
       "sounds":     { "scanOk": "none", "error": "error" },
       "kiosk":      { "hideToolbar": false, "immersive": false, "keepScreenOn": true, "orientation": "auto" },
+      "idle":       { "minutes": 0, "warnSeconds": 15, "clearData": false },
       "scanner":    { "enabled": true, "terminator": "enter", "injectIntoFocusedField": true, "genericIntent": "auto", "engine": "auto",
                       "camera": { "aim": "frame", "continuous": false }, "data": { "prefix": "", "suffix": null },
                       "queue": { "enabled": true, "timeoutMs": 15000, "waitForFieldClear": true } }
@@ -274,6 +276,38 @@ An injection that fails is reported in the browser console and does not stop the
 For a full kiosk also set `global.hideExit` and allow the app for **lock task** in your
 MDM (dedicated device) – it then starts locked automatically.
 Template: [`kiosk-single-app.json`](../examples/kiosk-single-app.json).
+
+## `idle`
+
+For devices several people share (since 1.1.0): when nobody has used the browser for a while, the session ends and
+a new one starts with the start page. With `clearData` nobody goes on working under the sign-in of the colleague
+before after a change of shift. Off by default. Also in *Settings → profile → Inactivity*.
+
+```json
+"idle": { "minutes": 10, "warnSeconds": 15, "clearData": true }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `minutes` | `0` | Reset after this many minutes without use (0–1440); `0` = never |
+| `warnSeconds` | `15` | Before that a notice counts down this many seconds (0–120, `0` = no notice; at most half of `minutes`). The button, "back", any key, a tap next to the notice or a scan keep the session |
+| `clearData` | `false` | The new session starts without cookies, cache and web storage, i.e. signed out. All profiles share this data. An old Android System WebView keeps some of it: [Limitations](limitations.md#security-trade-offs-for-intranets) |
+
+The new session starts like one after a new configuration: the history ("back"), the session storage and open
+dialogs are gone, `clearCacheOnStart` and `clearCookiesOnStart` apply as whenever the profile opens. **With `clearData`
+off the user stays signed in** as long as the web app keeps its session in a cookie – then only the page is reset.
+
+- **What counts as use:** touches, keys, the on-screen keyboard and scans from every source, also in the settings and
+  in the camera scanner, and coming back from the file chooser. In a dialog or a selection list only closing it counts.
+- **What does not:** what the page does by itself. **A long operation nobody touches – a report, an upload – is reset
+  as well.** Let the page call [`scanner.busy()`](web-integration.md#scan-queue) while it works, or choose the minutes
+  accordingly: when the time is up while the page is busy or scans are waiting, it starts again.
+- **While the device sleeps the time goes on.** If it is over when the device wakes up, the new session starts right
+  away, without the notice. The same applies when the profile is opened again from the profile list.
+- **The reset happens while the browser is in front.** Settings or a camera scanner left open (it closes by itself after
+  `scanner.camera.timeoutSeconds`, unless that is `0`) keep it waiting until someone comes back to the browser.
+- After a reset the time only runs again once somebody uses the browser, so a device that nobody touches loads the
+  start page once and not every few minutes.
 
 ## `scanner`
 

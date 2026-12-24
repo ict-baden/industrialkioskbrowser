@@ -58,6 +58,7 @@
 | ⌨️ **Keyboard** | On-screen keyboard only on demand, hardware key remapping, hotkeys, macros like `{F1}` `{TAB}` |
 | 🧩 **Injections** | Add your own CSS/JS/HTML to third-party web apps – matched by URL, without flicker |
 | 🔒 **Kiosk** | Hide toolbar/system bars, hide exit or protect it with a password, lock task via device owner |
+| 👥 **Shared devices** | New session after a time without use, on request without the sign-in and data of the last user; a countdown warns before |
 | 📡 **Provisioning** | Managed configuration (SOTI, Intune, Workspace ONE …), configuration file, StageNow intent, QR code |
 | 🎨 **Custom design** | Title, logo, brand color and profile colors – via configuration or right in the app |
 | 🛡️ **Security** | Strict TLS checks, client certificates, passwords only stored as PBKDF2 hashes, JavaScript API only for allowed hosts, configuration broadcasts only with the admin password or on EMM-managed devices |
@@ -78,7 +79,7 @@ Release APKs are signed by the CI – the current state is under [Limitations](d
 |---|---|
 | [`minimal.json`](examples/minimal.json) | One web app that opens automatically |
 | [`sap-its-mobile.json`](examples/sap-its-mobile.json) | SAP ITS mobile with Enter after each scan, device-width viewport |
-| [`kiosk-single-app.json`](examples/kiosk-single-app.json) | Full kiosk without a way out (change the passwords!) |
+| [`kiosk-single-app.json`](examples/kiosk-single-app.json) | Full kiosk without a way out, signed out after 10 minutes without use (change the passwords!) |
 | [`multi-profile-branding.json`](examples/multi-profile-branding.json) | Several apps with a custom title and colors |
 | [`injections-and-keys.json`](examples/injections-and-keys.json) | CSS/JS injection, key remapping, scan hooks |
 

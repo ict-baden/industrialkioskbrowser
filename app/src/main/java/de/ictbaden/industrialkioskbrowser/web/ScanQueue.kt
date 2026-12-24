@@ -95,6 +95,14 @@ class ScanQueue<T>(
     /** Scans waiting (not the one being delivered right now). */
     val pending: Int get() = waiting.size
 
+    /** Scans wait or are being delivered, or the page has reported itself [busy]: no time to end the session. */
+    val isWorking: Boolean
+        get() {
+            val now = clock()
+            // The answer to a delivery can stay away for ever (renderer stuck), see [pump].
+            return waiting.isNotEmpty() || (inFlight != null && now - inFlightSince < settings.timeoutMs) || busyUntil > now
+        }
+
     /** Whether a new scan would be delivered right away. */
     val isReady: Boolean get() = blockedUntil(clock()) == null && inFlight == null
 

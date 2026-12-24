@@ -223,6 +223,12 @@
     <string name="orientation_auto">Automatic</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_landscape">Landscape</string>
+    <string name="section_idle">Inactivity</string>
+    <string name="idle_minutes">Reset after (minutes)</string>
+    <string name="idle_warn_seconds">Notice before (seconds)</string>
+    <string name="idle_clear_data">Clear sign-in and data</string>
+    <string name="idle_clear_data_summary">Cookies, cache and storage of all profiles</string>
+    <string name="value_off">Off</string>
     <string name="section_display">Display</string>
     <string name="viewport_mode">Page width</string>
     <string name="viewport_page">As the page specifies</string>
@@ -411,4 +417,11 @@
         <item quantity="one">%d scan waiting</item>
         <item quantity="other">%d scans waiting</item>
     </plurals>
+    <!-- Notice before the session resets (idle) -->
+    <string name="idle_title">Still there?</string>
+    <plurals name="idle_message">
+        <item quantity="one">The page resets in %d second.</item>
+        <item quantity="other">The page resets in %d seconds.</item>
+    </plurals>
+    <string name="idle_continue">Continue</string>
 </resources>

@@ -322,6 +322,7 @@ object ConfigJson {
                 keepScreenOn = kiosk.optBoolean("keepScreenOn", defaults.kiosk.keepScreenOn),
                 orientation = ScreenOrientation.parse(kiosk.optNonBlank("orientation")),
             ),
+            idle = parseIdle(json.optJSONObject("idle") ?: JSONObject(), "$where.idle"),
             scanner = ScannerSettings(
                 enabled = scanner.optBoolean("enabled", defaults.scanner.enabled),
                 terminator = ScanTerminator.parse(scanner.optNonBlank("terminator"), defaults.scanner.terminator),
@@ -380,6 +381,15 @@ object ConfigJson {
             throw ConfigException("viewport.width is required for mode \"fixed\"")
         }
         return viewport
+    }
+
+    private fun parseIdle(json: JSONObject, where: String): IdleSettings {
+        val d = IdleSettings()
+        return IdleSettings(
+            minutes = intIn(json, "minutes", where, d.minutes, 0, 1440),
+            warnSeconds = intIn(json, "warnSeconds", where, d.warnSeconds, 0, 120),
+            clearData = json.optBoolean("clearData", d.clearData),
+        )
     }
 
     private fun parseKeyboard(json: JSONObject, where: String): KeyboardSettings {
@@ -686,6 +696,11 @@ object ConfigJson {
             put("immersive", profile.kiosk.immersive)
             put("keepScreenOn", profile.kiosk.keepScreenOn)
             put("orientation", profile.kiosk.orientation.key)
+        })
+        put("idle", JSONObject().apply {
+            put("minutes", profile.idle.minutes)
+            put("warnSeconds", profile.idle.warnSeconds)
+            put("clearData", profile.idle.clearData)
         })
         put("scanner", JSONObject().apply {
             put("enabled", profile.scanner.enabled)

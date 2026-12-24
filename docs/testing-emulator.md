@@ -11,6 +11,7 @@ addresses) served from the host (`http://10.0.2.2:8765/`), scans sent with the g
 
 - [Results](#results)
 - [Observations](#observations)
+- [Added in 1.1.0: reset and automatic reload](#added-in-110-reset-and-automatic-reload)
 - [How the tests were run](#how-the-tests-were-run)
 - [Not covered](#not-covered)
 
@@ -60,10 +61,30 @@ addresses) served from the host (`http://10.0.2.2:8765/`), scans sent with the g
 - **Android 15 full-screen hint (#40):** the first `kiosk.immersive` start shows the system hint "Viewing full
   screen", which has to be confirmed with *Got it*; the back key does not close it.
 - **No automatic retry after the network returns (#41):** the error page stays until *Try again*, *Home*, a
-  hotkey or the back key.
+  hotkey or the back key. Settled since, see [below](#added-in-110-reset-and-automatic-reload).
 - A refused configuration file is logged with a full stack trace at error level every time it is checked
   (cosmetic).
 - Blocked navigations show a toast, not an error page, so a kiosk without toolbar just stays on the current page.
+
+## Added in 1.1.0: reset and automatic reload
+
+2026-12-24, debug build before the release of 1.1.0, API 35 (x86_64) with WebView 124; where noted, also with a
+Chromium build of WebView 162. Test server on the host that logs every request with its cookies.
+
+| Test | Result | Notes |
+|---|---|---|
+| Server down when the app starts, up again after 48 s ([`errorPages.autoRetry`](configuration.md#errorpages-and-sounds)) | pass, also 162 | The page appeared 12 s later without a tap; the server saw a single request for it |
+| Server back, but 503 for 40 s | pass | Error page stayed, page appeared by itself after the third try; with 503 right at the start the server's own page is shown, as before |
+| Network switched off, then on | pass | Page there 3 s later (observation #41 of the first run is settled) |
+| Form sent while the server was down | pass | Reloaded with GET and without the form data, "back" leads to the form |
+| [`idle`](configuration.md#idle) 1 minute, `clearData`, page that keeps writing cookie and local storage | pass, also 162 | Notice after 45 s, start page after 60 s without cookie and storage, "back" opens the menu, no second reset in the next two minutes |
+| Device asleep for 75 s | pass | Start page right after waking up, no notice |
+| Scan while the notice counts down | pass | Notice gone, code in the focused field |
+| 74 s of typing on the on-screen keyboard only; selection list open for 36 s | pass | No notice while typing; the time starts again when the list closes |
+| Menu left open | pass | Closed by the reset |
+| Page that calls `scanner.busy()` all the time | pass | No reset in 100 s |
+| App killed in the background, reopened after the time | pass (162) | Start page, signed out |
+| HTTP authentication, then a reset with `clearData` | 162: pass, 124: signed in still | [Limitations](limitations.md#security-trade-offs-for-intranets) |
 
 ## How the tests were run
 

@@ -61,6 +61,7 @@ import de.ictbaden.industrialkioskbrowser.ui.Dialogs
 import de.ictbaden.industrialkioskbrowser.ui.value
 import de.ictbaden.industrialkioskbrowser.web.CustomTrust
 import de.ictbaden.industrialkioskbrowser.web.ErrorCodes
+import de.ictbaden.industrialkioskbrowser.web.IdleClock
 import java.text.DateFormat
 
 /** Admin screen (behind the admin password): profiles, design, import/export, security. */
@@ -147,6 +148,9 @@ class AdminActivity : AppCompatActivity() {
         scanner.stop()
         super.onPause()
     }
+
+    /** The browser underneath must not take the time in here for a time without use. */
+    override fun onUserInteraction() = IdleClock.touch()
 
     private fun render() {
         val config = store.config

@@ -29,6 +29,7 @@
         "keepScreenOn": true,
         "orientation": "portrait"
       },
+      "idle": { "minutes": 10, "warnSeconds": 15, "clearData": true },
       "scanner": { "enabled": true, "terminator": "enter" },
       "sounds": { "scanOk": "none", "error": "error" }
     }

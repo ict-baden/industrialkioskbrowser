@@ -26,6 +26,7 @@ import de.ictbaden.industrialkioskbrowser.config.CameraSettings
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GenericIntent
 import de.ictbaden.industrialkioskbrowser.config.Gs1Mode
+import de.ictbaden.industrialkioskbrowser.config.IdleSettings
 import de.ictbaden.industrialkioskbrowser.config.NdefRecordMode
 import de.ictbaden.industrialkioskbrowser.config.NfcRead
 import de.ictbaden.industrialkioskbrowser.config.NfcSettings
@@ -48,6 +49,7 @@ import de.ictbaden.industrialkioskbrowser.ui.Brand
 import de.ictbaden.industrialkioskbrowser.ui.Dialogs
 import de.ictbaden.industrialkioskbrowser.ui.value
 import de.ictbaden.industrialkioskbrowser.web.ErrorCodes
+import de.ictbaden.industrialkioskbrowser.web.IdleClock
 import de.ictbaden.industrialkioskbrowser.web.Sounds
 
 /**
@@ -94,6 +96,9 @@ class ProfileSettingsActivity : AppCompatActivity() {
         render()
     }
 
+    /** The browser underneath must not take the time in here for a time without use. */
+    override fun onUserInteraction() = IdleClock.touch()
+
     private fun render() {
         val config = store.config
         val p = config.profile(profileId) ?: run {
@@ -113,6 +118,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
         general(p)
         kiosk(p)
+        idle(p.idle)
         display(p)
         keyboard(p)
         soundsAndErrors(p)
@@ -178,6 +184,18 @@ class ProfileSettingsActivity : AppCompatActivity() {
                     listOf(R.string.orientation_auto, R.string.orientation_portrait, R.string.orientation_landscape),
                     k.orientation,
                 ) { o -> update { it.copy(kiosk = it.kiosk.copy(orientation = o)) } },
+            ),
+        )
+    }
+
+    private fun idle(i: IdleSettings) {
+        fun change(transform: (IdleSettings) -> IdleSettings) = update { it.copy(idle = transform(it.idle)) }
+        section(R.string.section_idle)
+        ui.card(
+            listOf(
+                numberRow(R.drawable.ic_refresh, R.string.idle_minutes, i.minutes, 0, 1440, zeroLabel = R.string.value_off) { n -> change { it.copy(minutes = n) } },
+                numberRow(R.drawable.ic_info, R.string.idle_warn_seconds, i.warnSeconds, 0, 120, zeroLabel = R.string.value_off) { n -> change { it.copy(warnSeconds = n) } },
+                switchRow(R.drawable.ic_delete, R.string.idle_clear_data, i.clearData, R.string.idle_clear_data_summary) { on -> change { it.copy(clearData = on) } },
             ),
         )
     }

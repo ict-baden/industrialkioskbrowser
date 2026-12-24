@@ -205,6 +205,12 @@
     <string name="orientation_auto">自动</string>
     <string name="orientation_portrait">纵向</string>
     <string name="orientation_landscape">横向</string>
+    <string name="section_idle">闲置</string>
+    <string name="idle_minutes">闲置多少分钟后重置</string>
+    <string name="idle_warn_seconds">提前提示（秒）</string>
+    <string name="idle_clear_data">清除登录和数据</string>
+    <string name="idle_clear_data_summary">所有配置文件的 Cookie、缓存和存储</string>
+    <string name="value_off">关闭</string>
     <string name="section_display">显示</string>
     <string name="viewport_mode">页面宽度</string>
     <string name="viewport_page">由页面决定</string>
@@ -387,4 +393,9 @@
     <plurals name="scan_pending">
         <item quantity="other">%d 次扫描等待中</item>
     </plurals>
+    <string name="idle_title">您还在吗？</string>
+    <plurals name="idle_message">
+        <item quantity="other">页面将在 %d 秒后重置。</item>
+    </plurals>
+    <string name="idle_continue">继续</string>
 </resources>

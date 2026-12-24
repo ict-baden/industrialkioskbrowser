@@ -276,6 +276,16 @@ data class KioskSettings(
     val orientation: ScreenOrientation = ScreenOrientation.AUTO,
 )
 
+/** A new session after a time without use, for devices several people share (`idle`). */
+data class IdleSettings(
+    /** 0 = never. */
+    val minutes: Int = 0,
+    /** Countdown before it, 0 = none; at most half of [minutes] is used. */
+    val warnSeconds: Int = 15,
+    /** Also delete cookies, cache and web storage, i.e. sign the last user out. */
+    val clearData: Boolean = false,
+)
+
 enum class ViewportMode(override val key: String) : Keyed {
     /** The page's own `<meta name="viewport">` decides, like Chrome. */
     PAGE("page"),
@@ -401,6 +411,7 @@ data class Profile(
     val errorPages: ErrorPageSettings = ErrorPageSettings(),
     val sounds: SoundSettings = SoundSettings(),
     val kiosk: KioskSettings = KioskSettings(),
+    val idle: IdleSettings = IdleSettings(),
     val scanner: ScannerSettings = ScannerSettings(),
 )
 

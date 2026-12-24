@@ -62,6 +62,7 @@ import de.ictbaden.industrialkioskbrowser.config.OcrMode
 import de.ictbaden.industrialkioskbrowser.config.OcrSettings
 import de.ictbaden.industrialkioskbrowser.config.ScanDataSettings
 import de.ictbaden.industrialkioskbrowser.web.ErrorCodes
+import de.ictbaden.industrialkioskbrowser.web.IdleClock
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -161,6 +162,8 @@ class CameraScanActivity : AppCompatActivity() {
         tone?.release()
         super.onDestroy()
     }
+
+    override fun onUserInteraction() = IdleClock.touch()
 
     private fun readerOptions() = BarcodeReader.Options(
         formats = Symbologies.toZxing(settings.symbologies).mapNotNull { name ->

@@ -4,10 +4,15 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
 import android.view.ActionMode
+import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.webkit.WebView
+import androidx.annotation.VisibleForTesting
 
 /**
  * The WebView's text-selection menu offers "Share", "Web search" and the text actions of other
@@ -83,6 +88,43 @@ object SelectionMenu {
 /** The browser's WebView: like [WebView], but its text-selection menu goes through [SelectionMenu]. */
 @SuppressLint("ViewConstructor") // only created in code, never inflated from a layout
 class KioskWebView(context: Context) : WebView(context) {
+    /**
+     * Called for whatever the on-screen keyboard types, on any thread. Android reports touches and hardware keys as
+     * use of the screen, but not this. `null`: the connection to the keyboard stays the one of the WebView.
+     */
+    var onTyped: (() -> Unit)? = null
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val connection = super.onCreateInputConnection(outAttrs) ?: return null
+        return onTyped?.let { typing(connection, it) } ?: connection
+    }
+
+    companion object {
+        /** [connection], but [onTyped] is told whenever text comes in or goes. */
+        @VisibleForTesting
+        internal fun typing(connection: InputConnection, onTyped: () -> Unit): InputConnection = object : InputConnectionWrapper(connection, false) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                onTyped()
+                return super.commitText(text, newCursorPosition)
+            }
+
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                onTyped()
+                return super.setComposingText(text, newCursorPosition)
+            }
+
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                onTyped()
+                return super.deleteSurroundingText(beforeLength, afterLength)
+            }
+
+            override fun sendKeyEvent(event: KeyEvent?): Boolean {
+                onTyped()
+                return super.sendKeyEvent(event)
+            }
+        }
+    }
+
     override fun startActionMode(callback: ActionMode.Callback): ActionMode? =
         super.startActionMode(SelectionMenu.wrap(context, callback))
 

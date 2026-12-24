@@ -207,6 +207,12 @@
     <string name="orientation_auto">Automatisch</string>
     <string name="orientation_portrait">Hochformat</string>
     <string name="orientation_landscape">Querformat</string>
+    <string name="section_idle">Leerlauf</string>
+    <string name="idle_minutes">Zurücksetzen nach (Minuten)</string>
+    <string name="idle_warn_seconds">Hinweis vorher (Sekunden)</string>
+    <string name="idle_clear_data">Anmeldung und Daten löschen</string>
+    <string name="idle_clear_data_summary">Cookies, Cache und Speicher aller Profile</string>
+    <string name="value_off">Aus</string>
     <string name="section_display">Darstellung</string>
     <string name="viewport_mode">Seitenbreite</string>
     <string name="viewport_page">Wie von der Seite vorgegeben</string>
@@ -394,4 +400,10 @@
         <item quantity="one">%d Scan wartet</item>
         <item quantity="other">%d Scans warten</item>
     </plurals>
+    <string name="idle_title">Noch da?</string>
+    <plurals name="idle_message">
+        <item quantity="one">Die Seite wird in %d Sekunde zurückgesetzt.</item>
+        <item quantity="other">Die Seite wird in %d Sekunden zurückgesetzt.</item>
+    </plurals>
+    <string name="idle_continue">Weiterarbeiten</string>
 </resources>

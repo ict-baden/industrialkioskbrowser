@@ -290,6 +290,7 @@ internal object ConfigCheck {
             "keepScreenOn" to FLAG,
             "orientation" to choice<ScreenOrientation>(),
         ),
+        "idle" to section("minutes" to ANY, "warnSeconds" to ANY, "clearData" to FLAG),
         "scanner" to SCANNER,
     )
 

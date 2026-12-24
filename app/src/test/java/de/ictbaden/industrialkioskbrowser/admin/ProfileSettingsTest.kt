@@ -15,6 +15,7 @@ import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GlobalSettings
+import de.ictbaden.industrialkioskbrowser.config.IdleSettings
 import de.ictbaden.industrialkioskbrowser.config.OcrMode
 import de.ictbaden.industrialkioskbrowser.config.PasswordHasher
 import de.ictbaden.industrialkioskbrowser.config.Profile
@@ -101,6 +102,25 @@ class ProfileSettingsTest {
         }
         assertEquals("res:beep.wav", ConfigStore.get(context).config.profiles.single().sounds.scanOk)
         assertEquals("res:beep.wav", ConfigStore.get(context).config.profiles.single().sounds.error)
+    }
+
+    @Test
+    fun `inactivity and automatic reload can be set on the device`() {
+        val activity = open()
+        click(activity, R.string.idle_minutes)
+        val dialog = dialog()
+        field(dialog).editText!!.setText("1441")
+        save(dialog)
+        assertEquals(context.getString(R.string.value_range, 0, 1440), field(dialog).error?.toString())
+        field(dialog).editText!!.setText("10")
+        save(dialog)
+        assertFalse(dialog.isShowing)
+        click(activity, R.string.idle_clear_data)
+        click(activity, R.string.auto_retry)
+        ConfigStore.reset()
+        val profile = ConfigStore.get(context).config.profile("wms")!!
+        assertEquals(IdleSettings(minutes = 10, clearData = true), profile.idle)
+        assertFalse(profile.errorPages.autoRetry)
     }
 
     @Test

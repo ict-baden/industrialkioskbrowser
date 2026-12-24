@@ -55,6 +55,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -65,6 +66,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
@@ -173,6 +175,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private val clientCertAliases = ConcurrentHashMap<String, String>()
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        used() // in another app
         fileChooserCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         fileChooserCallback = null
     }
@@ -225,6 +228,14 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** `idle`: a new session when nobody has used the browser for a while. Runs while the browser is in front. */
+    private lateinit var idlePolicy: IdlePolicy
+    private val idleCheck = Runnable { checkIdle(scanQueue.isWorking) }
+    private var idleNotice: AlertDialog? = null
+
+    /** A dialog, a selection list of the page or the notification shade lies above this screen. */
+    private var covered = false
 
     /** Registered while the browser is in front; called on a background thread. */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -306,6 +317,15 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             finish()
             return
         }
+        idlePolicy = IdlePolicy(profile.idle)
+        savedInstanceState?.getLong(STATE_LAST_USE)?.takeIf { it > 0 }?.let(IdleClock::restore)
+        // Also when the time ran out before this session, e.g. on the profile list: the data of the last user is still there.
+        val afterIdle = (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IDLE_RESET, false)) ||
+            idlePolicy.isOver(SystemClock.elapsedRealtime(), IdleClock.lastUse)
+        if (afterIdle) IdleClock.clear()
+        // This intent starts the session again after a new configuration, and that must not sign anybody out.
+        intent.removeExtra(EXTRA_IDLE_RESET)
+
         setContentView(R.layout.activity_browser)
         toolbar = findViewById(R.id.toolbar)
         titleView = findViewById(R.id.title)
@@ -342,7 +362,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         scannerWanted = profile.scanner.enabled
         applyKioskSettings()
 
-        webView = KioskWebView(this)
+        webView = KioskWebView(this).apply { if (idlePolicy.isOn) onTyped = IdleClock::touch }
         findViewById<ViewGroup>(R.id.webContainer).addView(
             webView,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -359,8 +379,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             }
         }
 
-        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            clearDataAndStart()
+        if (savedInstanceState == null || afterIdle || webView.restoreState(savedInstanceState) == null) {
+            clearDataAndStart(everything = afterIdle && profile.idle.clearData)
         } else if (statusPageShown()) {
             // Of an error page the WebView restores the entry but not the content: a white page without a button.
             failedUrl = savedInstanceState.getString(STATE_FAILED_URL)
@@ -374,6 +394,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
         outState.putString(STATE_FAILED_URL, failedUrl)
+        IdleClock.lastUse?.let { outState.putLong(STATE_LAST_USE, it) }
     }
 
     override fun onResume() {
@@ -389,6 +410,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             .onFailure { Log.w(TAG, "No network callback, an error page does not notice a new network", it) }
         Provisioning.applyAll(this)
         if (restartIfConfigChanged()) return
+        // The device may have slept for hours: no countdown for whoever switches it on, whatever the page was doing then.
+        if (idlePolicy.isOver(SystemClock.elapsedRealtime(), IdleClock.lastUse)) return resetSession()
+        checkIdle(scanQueue.isWorking)
         mainHandler.postDelayed(fileCheck, Provisioning.FILE_CHECK_INTERVAL_MS)
         pageRetry.resumed()
         webView.onResume()
@@ -402,6 +426,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         ConfigStore.get(this).removeListener(configListener)
         mainHandler.removeCallbacks(configCheck)
         mainHandler.removeCallbacks(fileCheck)
+        mainHandler.removeCallbacks(idleCheck)
+        closeIdleNotice()
+        covered = false
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
         pageRetry.paused()
         scanner.stop()
@@ -426,11 +453,95 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // Touches in a dialog or a selection list are not reported to this screen, but somebody has closed it. Opening
+        // does not count: a page can ask for a sign-in by itself, and after a reset nobody is there.
+        if (hasFocus && covered) used()
+        covered = !hasFocus && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         if (hasFocus && profile.kiosk.immersive) hideSystemBars()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        (::keyboard.isInitialized && keyboard.dispatch(event)) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        used() // hotkeys and remapped keys do not get as far as onUserInteraction
+        return (::keyboard.isInitialized && keyboard.dispatch(event)) || super.dispatchKeyEvent(event)
+    }
+
+    /** Touches, among others. */
+    override fun onUserInteraction() = used()
+
+    // region idle
+
+    /** Somebody is there: the time without use starts again. */
+    private fun used() {
+        // Android also reports a use when this screen starts another one. After a reset that is the next session: a
+        // device nobody has touched would go on resetting itself.
+        if (isFinishing) return
+        val first = IdleClock.lastUse == null
+        IdleClock.touch()
+        if ((first || idleNotice != null) && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) checkIdle(working = false)
+    }
+
+    private fun checkIdle(working: Boolean) {
+        mainHandler.removeCallbacks(idleCheck)
+        when (val step = idlePolicy.check(SystemClock.elapsedRealtime(), IdleClock.lastUse, working)) {
+            is IdlePolicy.Step.Wait -> {
+                closeIdleNotice()
+                step.ms?.let { mainHandler.postDelayed(idleCheck, it) }
+            }
+            IdlePolicy.Step.Working -> {
+                IdleClock.touch()
+                checkIdle(working = false)
+            }
+            is IdlePolicy.Step.Warn -> {
+                showIdleNotice(step.seconds)
+                mainHandler.postDelayed(idleCheck, step.ms)
+            }
+            IdlePolicy.Step.Reset -> resetSession()
+        }
+    }
+
+    /** Whatever closes it – button, back, a key, a tap next to it – means that somebody is there. */
+    private fun showIdleNotice(seconds: Int) {
+        val text = resources.getQuantityString(R.plurals.idle_message, seconds, seconds)
+        idleNotice?.let {
+            it.setMessage(text)
+            return
+        }
+        val notice = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.idle_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.idle_continue, null)
+            .create()
+        notice.setCanceledOnTouchOutside(true)
+        notice.setOnKeyListener { _, _, event ->
+            if (event.action == KeyEvent.ACTION_UP) notice.cancel()
+            false
+        }
+        notice.setOnDismissListener { if (idleNotice === notice) used() }
+        idleNotice = notice
+        notice.show()
+    }
+
+    private fun closeIdleNotice() {
+        val notice = idleNotice ?: return
+        idleNotice = null
+        notice.dismiss()
+    }
+
+    /** A new session as after a new configuration: history, session storage and open dialogs are gone with this one. */
+    private fun resetSession() {
+        Log.i(TAG, "Nobody has used the browser for ${profile.idle.minutes} minutes, starting a new session")
+        closeIdleNotice()
+        IdleClock.clear()
+        scanQueue.close()
+        startActivity(Intent(intent).putExtra(EXTRA_IDLE_RESET, true))
+        finish()
+        // Android destroys this screen some time after the next one is there. Until then the page would go on, and
+        // could write back the sign-in the next session is just deleting.
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+    }
+
+    // endregion
 
     /** Browser actions triggered by toolbar, hotkeys, macros and the back key. */
     private fun perform(action: BrowserAction) {
@@ -594,13 +705,15 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         runCatching { WebViewFeature.isFeatureSupported(feature) }.getOrDefault(false)
 
     /** The start page only loads once the data is gone, otherwise it would still be signed in or find old content. */
-    private fun clearDataAndStart() {
-        clearing = profile.clearCacheOnStart || profile.clearCookiesOnStart
+    private fun clearDataAndStart(everything: Boolean) {
+        val cache = everything || profile.clearCacheOnStart
+        val cookies = everything || profile.clearCookiesOnStart
+        clearing = cache || cookies
         if (!clearing) {
             loadStart()
             return
         }
-        BrowsingData.clear(webView, cache = profile.clearCacheOnStart, cookies = profile.clearCookiesOnStart) {
+        BrowsingData.clear(webView, cache, cookies) {
             clearing = false
             if (!isDestroyed) loadStart()
         }
@@ -664,6 +777,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     /** Every scan source ends here: format, confirm with the scan tone, then deliver now or queue. */
     @VisibleForTesting
     internal fun onScan(raw: ScanResult) {
+        used()
         // scanner.data: prefix, suffix, rules … – for every scanner, not only the camera.
         val formatted = try {
             ScanFormatter.format(raw.data, raw.canonicalSymbology, profile.scanner.data)
@@ -1221,6 +1335,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         const val EXTRA_PROFILE_ID = "profile_id"
         private const val TAG = "BrowserActivity"
         private const val STATE_FAILED_URL = "failed_url"
+        private const val STATE_LAST_USE = "last_use"
+
+        /** This session starts because nobody has used the one before (`idle`). */
+        @VisibleForTesting
+        internal const val EXTRA_IDLE_RESET = "idle_reset"
 
         /** "Back" this often within this time opens the menu, whatever the page does with it. */
         private const val BACK_PRESSES_FOR_MENU = 5

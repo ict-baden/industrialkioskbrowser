@@ -59,6 +59,29 @@ class ConfigJsonTest {
     }
 
     @Test
+    fun `idle is off by default and limited to a day`() {
+        fun parse(idle: String) = ConfigJson.parse("""{"profiles":[{"startUrl":"https://a.test","idle":$idle}]}""")
+        assertEquals(IdleSettings(minutes = 0, warnSeconds = 15, clearData = false), ConfigJson.parse("""{"profiles":[{"startUrl":"https://a.test"}]}""").profiles.single().idle)
+        val config = parse("""{"minutes":1440,"warnSeconds":0,"clearData":true}""")
+        assertEquals(IdleSettings(minutes = 1440, warnSeconds = 0, clearData = true), config.profiles.single().idle)
+        assertEquals(config, ConfigJson.parse(ConfigJson.write(config)))
+        assertEquals(config, ConfigJson.parse(ConfigJson.writeCompact(config)))
+        assertFalse(ConfigJson.writeCompact(parse("{}")).contains("idle"))
+        for ((idle, where) in listOf(
+            """{"minutes":1441}""" to "profiles[0].idle.minutes must be a whole number from 0 to 1440",
+            """{"minutes":"10"}""" to "profiles[0].idle.minutes",
+            """{"minutes":10,"warnSeconds":121}""" to "profiles[0].idle.warnSeconds must be a whole number from 0 to 120",
+        )) {
+            try {
+                parse(idle)
+                fail(idle)
+            } catch (e: ConfigException) {
+                assertTrue(e.message, e.message!!.contains(where))
+            }
+        }
+    }
+
+    @Test
     fun `write and parse round trip`() {
         val original = AppConfig(
             global = GlobalSettings(adminPasswordHash = PasswordHasher.hash("x"), hideExit = true),

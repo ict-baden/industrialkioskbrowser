@@ -57,6 +57,11 @@
 - **Five times back opens the menu**, within three seconds and on every page. In a kiosk without toolbar the menu, and
   with it the settings, was out of reach when the web app handled "back" itself. **Behaviour change:** this also works
   with a `keyboard.backKey` of your own; settings and exit still ask for their passwords.
+- **Reset after a time without use** for devices several people share: with `idle.minutes` the browser starts a new
+  session with the start page when nobody has touched it, typed or scanned for that long, with `idle.clearData` also
+  without cookies, cache and web storage. A countdown (`idle.warnSeconds`) warns before, and any use keeps the session;
+  waiting scans and a page that calls `scanner.busy()` hold it. Off by default. The template
+  `examples/kiosk-single-app.json` has it on, with 10 minutes. See [Configuration](docs/configuration.md#idle).
 - **Managed configuration: `allow_list`** limits the profile of the simple mode (`start_url`, `kiosk_mode`) to the
   hosts you name, separated by commas. So far that took the complete JSON configuration, and in a kiosk set up with the
   simple fields every link led to every host. Without the new key nothing changes. See

@@ -65,6 +65,33 @@ class ScanQueueTest {
     }
 
     @Test
+    fun `it works while a scan waits or is delivered and while the page is busy`() {
+        val h = Harness()
+        h.queue.navigationRequested()
+        assertFalse("a page that loads is no work", h.queue.isWorking)
+        h.queue.offer("A")
+        assertTrue(h.queue.isWorking)
+        h.loadedPage()
+        assertEquals(listOf("A"), h.delivered)
+        assertTrue("no answer from the page yet", h.queue.isWorking)
+        h.queue.delivered(Outcome.DONE)
+        assertFalse(h.queue.isWorking)
+
+        h.queue.busy(2_000)
+        h.advance(1_999)
+        assertTrue(h.queue.isWorking)
+        h.advance(1)
+        assertFalse(h.queue.isWorking)
+
+        // An answer that never comes does not count for ever.
+        h.queue.offer("B")
+        h.advance(4_999)
+        assertTrue(h.queue.isWorking)
+        h.advance(1)
+        assertFalse(h.queue.isWorking)
+    }
+
+    @Test
     fun `scans wait while the page loads and for the settle time after it`() {
         val h = Harness()
         h.queue.navigationRequested()
