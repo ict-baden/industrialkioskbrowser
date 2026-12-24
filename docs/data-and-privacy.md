@@ -46,6 +46,10 @@ Configuration and browser data are excluded from Android backup and device trans
 
 | Google (ML Kit usage statistics) | Possibly after text recognition was used – see [Text recognition](#text-recognition-ml-kit). |
 
+A web page can use the camera only on a host of the `allowList` or, without a list, on the host of the start
+URL and its subdomains. Android asks once for the app, not for each page. The pictures then go to that web
+app, not through ICT Baden.
+
 Nothing else from the app itself. Debug builds additionally allow remote debugging with Chrome DevTools over USB.
 
 ## Text recognition (ML Kit)

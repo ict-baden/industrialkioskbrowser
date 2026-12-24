@@ -12,6 +12,13 @@
   **Behaviour change:** servers whose certificate does not contain the host name or IP address of the URL in
   `subjectAltName` (or only in the common name) are refused with `IKB-0007`. Pinned certificates (`sha256:`) are
   accepted as before, whatever name and dates they contain. See [Own CA certificates](docs/configuration.md#own-ca-certificates).
+- **Forms forwarded to a host outside the allow list.** An allowed server that answers a form with HTTP 307 or 308 could
+  bring up the page of any other host. The browser now replaces that page with the error page `IKB-0010`. The form data
+  has already been sent by then, which the WebView gives no way to prevent ([Limitations](docs/limitations.md)).
+  **Behaviour change:** if a sign-on works this way, its host has to be in the `allowList`.
+- **Camera without an allow list.** Once the app had the camera permission, every web page got the camera without a
+  question when the profile had no `allowList`. **Behaviour change:** without a list only pages on the host of the start
+  URL and its subdomains get it; add the host to the `allowList` when the page with the camera is somewhere else.
 
 ## [1.0.1] – 2026-11-30
 

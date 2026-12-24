@@ -607,13 +607,18 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         backButton.alpha = if (backButton.isEnabled) 1f else 0.4f
     }
 
-    /** History steps for "back", skipping error pages ([BackNavigation]); `null` when there is nothing to go back to. */
+    /** A web page outside the allow list; the addresses of status pages (`data:`) are no web pages. */
+    private fun isForeign(url: String) =
+        (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) && !UrlPolicy.isAllowed(url, profile)
+
+    /** History steps for "back", skipping error pages and what the allow list blocks ([BackNavigation]); `null` when there is nothing to go back to. */
     private fun stepsBack(): Int? {
         val history = webView.copyBackForwardList()
         // Status pages are data loads: depending on the WebView the entry reports BASE_URL (history URL) or a data: URL.
         val urls = (0 until history.size).map { index ->
             history.getItemAtIndex(index)?.let { item ->
-                val status = listOf(item.url, item.originalUrl).any { it != null && (BackNavigation.isStatusPage(it) || it.startsWith("data:")) }
+                val status = listOf(item.url, item.originalUrl).any { it != null && (BackNavigation.isStatusPage(it) || it.startsWith("data:")) } ||
+                    isForeign(item.url)
                 if (status) StatusPage.BASE_URL else item.url
             }
         }
@@ -950,7 +955,28 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             scanQueue.navigationBlocked()
         }
 
+        /**
+         * The last check against the allow list, for the one way past the others: a form answered with 307 or 308
+         * is sent on by the WebView without asking – no shouldOverrideUrlLoading, and shouldInterceptRequest only
+         * sees the first address. The other host has the form data by then; its page is replaced by the error page.
+         * Not by the page before: that may send the form by itself (sign-on through another host), without end.
+         */
+        private fun leaveForeignPage(view: WebView, url: String) {
+            view.stopLoading()
+            // A new document is there: callbacks of the page before are void, and scans wait for the page that follows.
+            pagePolicy = PagePolicy.NONE
+            pageGeneration++
+            scanQueue.navigationBlocked()
+            scanQueue.navigationRequested()
+            val message = getString(R.string.page_not_allowed, UrlPolicy.describeBlocked(url, profile))
+            showStatus(getString(R.string.error_load_title), message, profile.startUrl, ErrorCodes.PAGE_NOT_ALLOWED)
+        }
+
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            if (isForeign(url)) {
+                leaveForeignPage(view, url)
+                return
+            }
             pagePolicy = PagePolicy.NONE
             scannerWanted = profile.scanner.enabled
             updateScannerState()
@@ -965,6 +991,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onPageFinished(view: WebView, url: String) {
             progress.isVisible = false
+            if (isForeign(url)) return // on the way out, no injections for it
             titleView.text = view.title?.takeIf { it.isNotBlank() && !it.startsWith("data:") } ?: url
             updateNavigation()
             if (bridge != null && !bridgeAtDocumentStart && UrlPolicy.isBridgeOrigin(url, profile)) {
@@ -998,6 +1025,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
             if (!profile.errorPages.showHttpErrors || !request.isForMainFrame || errorResponse.statusCode < 400) return
+            if (isForeign(request.url.toString())) return
             val reason = errorResponse.reasonPhrase?.takeIf { it.isNotBlank() }
             val message = getString(R.string.error_http_message)
             showStatus(
@@ -1090,7 +1118,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onPermissionRequest(request: PermissionRequest) {
             val wantsCamera = PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources
-            if (!wantsCamera || !UrlPolicy.isAllowed(request.origin.toString(), profile)) {
+            if (!wantsCamera || !UrlPolicy.mayUseCamera(request.origin.toString(), profile)) {
                 request.deny()
                 return
             }

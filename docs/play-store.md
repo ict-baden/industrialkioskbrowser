@@ -101,7 +101,7 @@ the administrator usually limits it to an allow list.
 | Permission | Why |
 |---|---|
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Loading the configured web apps, error pages without network |
-| `CAMERA` | Scanning with the camera on devices without a scan engine (or with `scanner.engine: "camera"`), and when a web page of an allowed host asks for the camera (e.g. a camera barcode scan in the web app); the user is asked first |
+| `CAMERA` | Scanning with the camera on devices without a scan engine (or with `scanner.engine: "camera"`), and when a web page of an allowed host asks for the camera (e.g. a camera barcode scan in the web app). Android asks the user once for the app before the first use, not again for each page; hosts outside the allow list – without a list, all but the start URL's host – are always refused |
 | `VIBRATE` | Feedback after a scan |
 | `NFC` | Reading NFC tags while the browser is in front (`scanner.nfc`) |
 

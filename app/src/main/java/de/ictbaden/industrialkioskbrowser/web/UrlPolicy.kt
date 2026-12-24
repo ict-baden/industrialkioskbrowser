@@ -194,5 +194,12 @@ object UrlPolicy {
         return bridgeRules(profile).any { it.matches(address) }
     }
 
+    /**
+     * Whether a page may use the camera: on the hosts of the allow list, or – as for the JavaScript API – on the
+     * host of the start URL when navigation is unrestricted. Android asks the user only once for the whole app,
+     * so without this limit every page the browser ever comes to could switch the camera on.
+     */
+    fun mayUseCamera(origin: String, profile: Profile): Boolean = isBridgeOrigin(origin, profile)
+
     private fun isIpAddress(host: String) = host.contains(':') || host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
 }

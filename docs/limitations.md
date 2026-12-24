@@ -41,6 +41,14 @@ These are deliberate, because many warehouse and production web apps run in an i
   from other hosts are loaded. They cannot open the sign-in dialog for HTTP authentication, though:
   with an allow list only allowed hosts may ask for a user name and password. Without one every
   embedded host can – check the host name the dialog shows.
+- **A form that an allowed server forwards to another host has been sent when the app notices.** The
+  WebView follows an answer with HTTP 307 or 308 to a form (POST) without asking. The app replaces the
+  page of the other host with the error page `IKB-0010`, but that host has received the form data. The
+  WebView offers no way to prevent this.
+- **The camera is offered to the allowed hosts without asking each time.** Android asks once whether
+  the app may use the camera (or the EMM grants it). After that a page on a host of the `allowList` – or,
+  without a list, on the host of the start URL and its subdomains – gets it without a further question;
+  every other page is refused.
 - **Scan broadcasts can be sent by any app.** DataWedge is a separate app, so the scan receiver
   has to be open to other apps; the same applies to the generic `<package>.action.BARCODE`
   broadcast, which is therefore off on Zebra and Honeywell devices by default
