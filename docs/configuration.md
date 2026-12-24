@@ -162,7 +162,8 @@ an entry of its own for that host (or a parent domain): then that entry decides.
 put the host of the start URL into the list with `https://`. Entries that cannot be read (a port that is not a
 number, a scheme other than `http`/`https`) allow nothing. A refused address shows `IKB-0010`; when only the
 scheme or the port is not allowed, the message names them (`http://example.com:8080`). The same limits apply to
-the [JavaScript API](web-integration.md#javascript-api).
+the [JavaScript API](web-integration.md#javascript-api). Domains with umlauts can be written either way,
+`müller.example` or `xn--mller-kva.example` (since 1.1.0; before, only the second form worked).
 
 ## `viewport`
 

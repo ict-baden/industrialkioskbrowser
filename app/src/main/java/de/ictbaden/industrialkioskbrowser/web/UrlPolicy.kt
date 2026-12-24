@@ -1,5 +1,6 @@
 package de.ictbaden.industrialkioskbrowser.web
 
+import android.icu.text.IDNA
 import de.ictbaden.industrialkioskbrowser.config.Profile
 import java.net.URI
 
@@ -54,8 +55,20 @@ object UrlPolicy {
             // "host:80a" is no URL for Chromium; never guess a port for it.
             explicitPort = if (portText.isNullOrEmpty()) null else parsePort(portText) ?: return null
         }
-        val host = rawHost.lowercase().trim('.', '[', ']').ifEmpty { return null }
+        val host = ascii(rawHost.lowercase().trim('.', '[', ']')).ifEmpty { return null }
         return Address(scheme, host, explicitPort ?: defaultPort(scheme))
+    }
+
+    /**
+     * The WebView reports `müller.de` as `xn--mller-kva.de`; a configuration may have either. Converted like Chromium
+     * does (UTS 46, non-transitional: `ß` stays a character of its own) and not with `java.net.IDN`, which turns
+     * `straße.de` into `strasse.de` – a different host. What is no valid name stays as it is and matches nothing.
+     */
+    private fun ascii(host: String): String {
+        if (host.all { it.code < 128 }) return host
+        val info = IDNA.Info()
+        val ascii = IDNA.getUTS46Instance(IDNA.NONTRANSITIONAL_TO_ASCII or IDNA.CHECK_BIDI).nameToASCII(host, StringBuilder(), info)
+        return if (info.hasErrors()) host else ascii.toString()
     }
 
     private val FALLBACK = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://(?:[^/?#]*@)?(\\[[^\\]]*]|[^/:?#@]+)(?::([^/?#]*))?")
@@ -103,7 +116,7 @@ object UrlPolicy {
             }
         }
         val port = if (portText.isEmpty() || portText == "*") null else parsePort(portText) ?: return null
-        val host = hostText.lowercase().removePrefix("*.").trim('.').ifEmpty { return null }
+        val host = ascii(hostText.lowercase().removePrefix("*.").trim('.')).ifEmpty { return null }
         return Rule(host, scheme, port)
     }
 

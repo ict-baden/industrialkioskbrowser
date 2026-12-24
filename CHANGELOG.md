@@ -85,6 +85,8 @@
 - **Reloading on an error page:** *Reload* and *Clear cache* in the menu and the reload key only loaded the error page
   again; they now load the page that failed. After a change of the font size or language of the device the error page
   came back as a white page; it is now loaded again.
+- **Domains with umlauts:** with `müller.example` in the start URL or the `allowList` the browser blocked its own start
+  page, because the WebView reports `xn--mller-kva.example`. Both forms work now.
 - **Certificate errors of embedded resources:** one on another port or scheme of the page's host replaced the whole page.
   It is now skipped like one from another host. *Try again* loads the page, not the resource that failed.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
