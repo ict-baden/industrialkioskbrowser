@@ -29,8 +29,8 @@ In the app's private storage (other apps cannot read it):
 
 | What | Content |
 |---|---|
-| `files/config.json` | The [configuration](configuration.md), including resources (logos, CSS, JS). Passwords only as salted PBKDF2 hashes. |
-| `shared_prefs/provisioning.xml` | Which configuration sources were applied already and the last provisioning error. |
+| `files/config.json` | The [configuration](configuration.md), including resources (logos, CSS, JS). Passwords only as salted PBKDF2 hashes. `config.json.bak` next to it is a second copy; `config.json.broken` is a damaged file that could not be read. |
+| `shared_prefs/provisioning.xml` | Which configuration sources were applied already, the last provisioning error and the notes on the last configuration (field names, no values). |
 | Cookies, cache, web storage | Like any browser, for the configured web apps. Cleared per profile with `clearCookiesOnStart` / `clearCacheOnStart`. |
 | `Android/data/<package>/files/Download/` | Files downloaded from web apps (only if `allowDownloads` is on). |
 

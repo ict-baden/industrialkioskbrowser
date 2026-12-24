@@ -168,7 +168,7 @@ class AdminActivity : AppCompatActivity() {
                 row(R.drawable.ic_title, getString(R.string.title), branding.title ?: getString(R.string.app_name)) { editTitle() },
                 row(R.drawable.ic_palette, getString(R.string.brand_color), branding.color ?: getString(R.string.color_default), trailing = swatch(brandColor, 28)) {
                     pickColor(getString(R.string.brand_color), branding.color) { color ->
-                        store.update { it.copy(global = it.global.copy(branding = it.global.branding.copy(color = color))) }
+                        saveConfig { it.copy(global = it.global.copy(branding = it.global.branding.copy(color = color))) }
                         render()
                     }
                 },
@@ -199,13 +199,13 @@ class AdminActivity : AppCompatActivity() {
         card(
             listOf(
                 row(R.drawable.ic_key, getString(R.string.admin_password), passwordState(config.global.adminPasswordHash)) {
-                    changePassword(getString(R.string.admin_password)) { hash -> store.update { it.copy(global = it.global.copy(adminPasswordHash = hash)) } }
+                    changePassword(getString(R.string.admin_password)) { hash -> saveConfig { it.copy(global = it.global.copy(adminPasswordHash = hash)) } }
                 },
                 row(R.drawable.ic_power, getString(R.string.exit_password), passwordState(config.global.exitPasswordHash)) {
-                    changePassword(getString(R.string.exit_password)) { hash -> store.update { it.copy(global = it.global.copy(exitPasswordHash = hash)) } }
+                    changePassword(getString(R.string.exit_password)) { hash -> saveConfig { it.copy(global = it.global.copy(exitPasswordHash = hash)) } }
                 },
                 switchRow(R.drawable.ic_shield, getString(R.string.kiosk_mode), getString(R.string.kiosk_mode_summary), config.global.hideExit) { checked ->
-                    store.update { it.copy(global = it.global.copy(hideExit = checked)) }
+                    if (!saveConfig { it.copy(global = it.global.copy(hideExit = checked)) }) render()
                 },
                 row(
                     R.drawable.ic_lock,
@@ -261,7 +261,7 @@ class AdminActivity : AppCompatActivity() {
             .setTitle(R.string.language)
             .setSingleChoiceItems(options.map(::languageName).toTypedArray(), current) { dialog, which ->
                 dialog.dismiss()
-                store.update { it.copy(global = it.global.copy(language = options[which])) }
+                saveConfig { it.copy(global = it.global.copy(language = options[which])) }
                 AppLanguage.apply(options[which]) // recreates the open screens in the new language
             }
             .setNegativeButton(R.string.button_cancel, null)
@@ -364,7 +364,7 @@ class AdminActivity : AppCompatActivity() {
                 ),
                 scanner = profile.scanner.copy(enabled = scannerEnabled.isChecked, terminator = selectedTerminator, engine = selectedEngine),
             )
-            store.update { config ->
+            saveConfig { config ->
                 // Only one profile can auto-launch.
                 val others = if (updated.launchOnStartup) {
                     config.profiles.map { if (it.id != id) it.copy(launchOnStartup = false) else it }
@@ -384,7 +384,7 @@ class AdminActivity : AppCompatActivity() {
             .setTitle(R.string.delete_profile_title)
             .setMessage(getString(R.string.delete_profile_message, profile.name))
             .setPositiveButton(R.string.button_delete) { _, _ ->
-                store.update { it.remove(profile.id) }
+                saveConfig { it.remove(profile.id) }
                 render()
             }
             .setNegativeButton(R.string.button_cancel, null)
@@ -412,7 +412,7 @@ class AdminActivity : AppCompatActivity() {
             .setTitle(R.string.start_screen_title)
             .setView(Dialogs.form(this, title, subtitle))
             .setPositiveButton(R.string.button_save) { _, _ ->
-                store.update {
+                saveConfig {
                     it.copy(
                         global = it.global.copy(
                             branding = it.global.branding.copy(
@@ -500,7 +500,7 @@ class AdminActivity : AppCompatActivity() {
             .setTitle(R.string.logo)
             .setPositiveButton(R.string.button_change) { _, _ -> pickLogo.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }
             .setNeutralButton(R.string.button_remove) { _, _ ->
-                store.update { config ->
+                saveConfig { config ->
                     config.copy(
                         resources = config.resources - LOGO_RESOURCE,
                         global = config.global.copy(branding = config.global.branding.copy(logo = null)),
@@ -547,7 +547,7 @@ class AdminActivity : AppCompatActivity() {
             .setTitle(R.string.trusted_certificate_remove)
             .setMessage(certificateLabel(entry))
             .setPositiveButton(R.string.trusted_certificate_remove) { _, _ ->
-                store.update { it.copy(global = it.global.copy(trustedCertificates = it.global.trustedCertificates - entry)) }
+                saveConfig { it.copy(global = it.global.copy(trustedCertificates = it.global.trustedCertificates - entry)) }
                 render()
             }
             .setNegativeButton(R.string.button_cancel, null)
@@ -566,11 +566,11 @@ class AdminActivity : AppCompatActivity() {
             return
         }
         val pems = certificates.map(CustomTrust::toPem)
-        store.update { config ->
+        val saved = saveConfig { config ->
             val known = config.global.trustedCertificates
             config.copy(global = config.global.copy(trustedCertificates = known + pems.filter { it !in known }))
         }
-        toast(resources.getQuantityString(R.plurals.trusted_certificates_imported, pems.size, pems.size))
+        if (saved) toast(resources.getQuantityString(R.plurals.trusted_certificates_imported, pems.size, pems.size))
         render()
     }
 
@@ -580,7 +580,7 @@ class AdminActivity : AppCompatActivity() {
             toast(getString(R.string.logo_invalid))
             return
         }
-        store.update { config ->
+        saveConfig { config ->
             config.copy(
                 resources = config.resources + (LOGO_RESOURCE to Resource(bytes, isText = false)),
                 global = config.global.copy(branding = config.global.branding.copy(logo = AppConfig.RES_PREFIX + LOGO_RESOURCE)),
@@ -593,7 +593,7 @@ class AdminActivity : AppCompatActivity() {
 
     // region import, export, passwords
 
-    private fun changePassword(title: String, save: (String?) -> Unit) {
+    private fun changePassword(title: String, save: (String?) -> Boolean) {
         val first = Dialogs.textField(this, getString(R.string.new_password), password = true, helper = getString(R.string.new_password_summary))
         val second = Dialogs.textField(this, getString(R.string.repeat_password), password = true)
         MaterialAlertDialogBuilder(this)
@@ -604,8 +604,8 @@ class AdminActivity : AppCompatActivity() {
                 val password = first.value
                 when {
                     password != second.value -> toast(getString(R.string.passwords_do_not_match))
-                    password.isEmpty() -> save(null).also { toast(getString(R.string.password_removed)) }
-                    else -> save(PasswordHasher.hash(password)).also { toast(getString(R.string.password_saved)) }
+                    password.isEmpty() -> if (save(null)) toast(getString(R.string.password_removed))
+                    else -> if (save(PasswordHasher.hash(password))) toast(getString(R.string.password_saved))
                 }
                 render()
             }

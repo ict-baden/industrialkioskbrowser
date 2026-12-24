@@ -31,7 +31,7 @@ any of the five languages. Source: [`ErrorCodes.kt`](../app/src/main/java/de/ict
 | `IKB-0043` | Scan discarded: the session was closed | Scans were still waiting when the session ended, e.g. because a new configuration restarted it |
 | `IKB-0044` | Scan discarded: the scan data settings cannot be applied | A `scanner.data` replacement refers to a group that does not exist (`$2`) or ends in `$` or a backslash. An import refuses this since 1.1.0; a device can still have it from an earlier version. Correct `with` and import the configuration again |
 | `IKB-0100` | Last provisioning error | A configuration from the MDM, a file or a broadcast was rejected; the detail names the JSON field |
-| `IKB-0101` | Import failed | Invalid configuration in the import file or QR code |
+| `IKB-0101` | Import failed / The change was not saved | Invalid configuration in the import file or QR code. In the settings: the change would give a configuration the app cannot read again, or the storage is full; nothing was changed |
 | `IKB-0102` | Could not read the file | Import file not readable |
 | `IKB-0103` | Export failed | Target not writable |
 | `IKB-0104` | Configuration too large for a barcode | *Export as barcode*: even compressed the configuration does not fit into a QR code (about 2.9 KB), usually because of a logo or other resources. Export it as a file |

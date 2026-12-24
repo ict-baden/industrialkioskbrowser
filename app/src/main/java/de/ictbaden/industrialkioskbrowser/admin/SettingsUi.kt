@@ -1,7 +1,9 @@
 package de.ictbaden.industrialkioskbrowser.admin
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -13,10 +15,41 @@ import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.divider.MaterialDivider
 import com.google.android.material.materialswitch.MaterialSwitch
 import de.ictbaden.industrialkioskbrowser.R
+import de.ictbaden.industrialkioskbrowser.config.AppConfig
+import de.ictbaden.industrialkioskbrowser.config.ConfigException
+import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.ui.Brand
+import de.ictbaden.industrialkioskbrowser.ui.Dialogs
+import de.ictbaden.industrialkioskbrowser.web.ErrorCodes
+import java.io.IOException
+
+/**
+ * [ConfigStore.update] for the settings screens: a change that cannot be saved, or not be read again
+ * afterwards, is not made; a dialog says why. False then.
+ */
+internal fun Activity.saveConfig(transform: (AppConfig) -> AppConfig): Boolean {
+    val problem = try {
+        ConfigStore.get(this).update(transform)
+        return true
+    } catch (e: ConfigException) {
+        e
+    } catch (e: IOException) {
+        e
+    }
+    Log.w("SettingsUi", "Configuration not saved", problem)
+    MaterialAlertDialogBuilder(this)
+        .setIcon(Dialogs.icon(this, R.drawable.ic_info))
+        .setTitle(R.string.config_not_saved)
+        // Names JSON fields like the message of a failed import, so it stays English.
+        .setMessage(getString(R.string.message_with_code, problem.message.orEmpty(), ErrorCodes.IMPORT_INVALID))
+        .setPositiveButton(R.string.button_ok, null)
+        .show()
+    return false
+}
 
 /**
  * Building blocks of the settings screens (sections, cards with rows, switches) in the style of

@@ -133,6 +133,8 @@
         <item quantity="other">%d 个配置文件。当前配置将被替换。</item>
     </plurals>
     <string name="config_imported">配置已导入</string>
+    <string name="import_notes">关于此配置的提示：</string>
+    <string name="config_not_saved">更改未保存</string>
     <string name="config_exported">配置已导出</string>
     <string name="export_failed">导出失败：%1$s</string>
     <string name="read_failed">无法读取文件：%1$s</string>
@@ -225,6 +227,7 @@
     <string name="sound_scan_ok">扫描后的声音</string>
     <string name="sound_error">错误声音</string>
     <string name="sound_summary">none、beep、error、tone:&lt;Hz&gt;:&lt;ms&gt; 或 res:&lt;名称&gt;</string>
+    <string name="sound_invalid">未知的声音，或没有此名称的资源</string>
     <string name="section_error_pages">错误页面和页面调整</string>
     <string name="show_http_errors">服务器错误（4xx/5xx）使用自己的页面</string>
     <string name="error_template">错误页面模板</string>

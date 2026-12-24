@@ -21,6 +21,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.config.AimMode
+import de.ictbaden.industrialkioskbrowser.config.AppConfig
 import de.ictbaden.industrialkioskbrowser.config.CameraSettings
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GenericIntent
@@ -47,6 +48,7 @@ import de.ictbaden.industrialkioskbrowser.ui.Brand
 import de.ictbaden.industrialkioskbrowser.ui.Dialogs
 import de.ictbaden.industrialkioskbrowser.ui.value
 import de.ictbaden.industrialkioskbrowser.web.ErrorCodes
+import de.ictbaden.industrialkioskbrowser.web.Sounds
 
 /**
  * Every setting of one profile that can sensibly be changed on the device, grouped like the JSON
@@ -144,7 +146,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
                     if (v.isBlank() || v.trim().matches(Regex("#[0-9A-Fa-f]{6}"))) null else getString(R.string.color_invalid, v)
                 }) { v -> update { it.copy(color = v.trim().uppercase().ifEmpty { null }) } },
                 switchRow(R.drawable.ic_power, R.string.open_on_start, p.launchOnStartup) { on ->
-                    store.update { config ->
+                    saveConfig { config ->
                         // Only one profile can auto-launch.
                         config.copy(profiles = config.profiles.map { if (it.id == profileId) it.copy(launchOnStartup = on) else if (on) it.copy(launchOnStartup = false) else it })
                     }
@@ -243,10 +245,10 @@ class ProfileSettingsActivity : AppCompatActivity() {
         section(R.string.section_sounds)
         ui.card(
             listOf(
-                textRow(R.drawable.ic_scan, R.string.sound_scan_ok, p.sounds.scanOk, p.sounds.scanOk, helper = getString(R.string.sound_summary)) { text ->
+                textRow(R.drawable.ic_scan, R.string.sound_scan_ok, p.sounds.scanOk, p.sounds.scanOk, helper = getString(R.string.sound_summary), validate = ::soundError) { text ->
                     update { it.copy(sounds = it.sounds.copy(scanOk = text.trim().ifEmpty { "none" })) }
                 },
-                textRow(R.drawable.ic_info, R.string.sound_error, p.sounds.error, p.sounds.error, helper = getString(R.string.sound_summary)) { text ->
+                textRow(R.drawable.ic_info, R.string.sound_error, p.sounds.error, p.sounds.error, helper = getString(R.string.sound_summary), validate = ::soundError) { text ->
                     update { it.copy(sounds = it.sounds.copy(error = text.trim().ifEmpty { "none" })) }
                 },
             ),
@@ -266,6 +268,13 @@ class ProfileSettingsActivity : AppCompatActivity() {
                 jsonRow(R.drawable.ic_settings, R.string.injections, p.injections.size),
             ),
         )
+    }
+
+    /** A sound the browser can play: `res:<name>` needs its resource in the configuration. */
+    private fun soundError(spec: String): String? {
+        val resource = spec.trim().takeIf { it.startsWith(AppConfig.RES_PREFIX) }?.removePrefix(AppConfig.RES_PREFIX)
+        val valid = spec.isBlank() || (if (resource != null) resource in store.config.resources else Sounds.isKnown(spec))
+        return if (valid) null else getString(R.string.sound_invalid)
     }
 
     private fun scanner(p: Profile) {
@@ -367,12 +376,12 @@ class ProfileSettingsActivity : AppCompatActivity() {
                     choose(getString(R.string.ocr_mode), labels, o.mode.ordinal) { i ->
                         val mode = OcrMode.entries[i]
                         // The pattern mode needs a pattern: ask for it right away.
-                        if (mode == OcrMode.PATTERN && o.pattern == null) editOcrPattern(o) { pattern -> change { it.copy(mode = mode, pattern = pattern) } }
+                        if (mode == OcrMode.PATTERN && o.pattern == null) editOcrPattern(o, mode) { pattern -> change { it.copy(mode = mode, pattern = pattern) } }
                         else change { it.copy(mode = mode) }
                     }
                 },
                 ui.row(R.drawable.ic_title, getString(R.string.ocr_pattern), o.pattern ?: getString(R.string.value_empty)) {
-                    editOcrPattern(o) { pattern -> change { it.copy(pattern = pattern) } }
+                    editOcrPattern(o, o.mode) { pattern -> change { it.copy(pattern = pattern) } }
                 },
                 switchRow(R.drawable.ic_title, R.string.ocr_start_in_text, o.startInOcr) { on -> change { it.copy(startInOcr = on) } },
                 numberRow(R.drawable.ic_check, R.string.ocr_confirm_reads, o.confirmReads, 1, 5) { n -> change { it.copy(confirmReads = n) } },
@@ -389,8 +398,8 @@ class ProfileSettingsActivity : AppCompatActivity() {
         )
     }
 
-    /** Pattern of the OCR: must be a valid regex; empty removes it (then the pattern mode is left). */
-    private fun editOcrPattern(o: OcrSettings, onSave: (String?) -> Unit) {
+    /** Pattern of the OCR for [mode]: must be a valid regex; empty removes it, which the pattern mode does not allow. */
+    private fun editOcrPattern(o: OcrSettings, mode: OcrMode, onSave: (String?) -> Unit) {
         val field = Dialogs.textField(this, getString(R.string.ocr_pattern), o.pattern.orEmpty(), helper = getString(R.string.ocr_pattern_helper))
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ocr_pattern)
@@ -400,7 +409,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
             .show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val text = field.value.trim()
-            if (text.isEmpty() && o.mode == OcrMode.PATTERN) {
+            if (text.isEmpty() && mode == OcrMode.PATTERN) {
                 field.error = getString(R.string.ocr_pattern_required)
                 return@setOnClickListener
             }
@@ -507,7 +516,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
     // region editors
 
     private fun update(transform: (Profile) -> Profile) {
-        store.update { config -> config.profile(profileId)?.let { config.upsert(transform(it)) } ?: config }
+        saveConfig { config -> config.profile(profileId)?.let { config.upsert(transform(it)) } ?: config }
         render()
     }
 

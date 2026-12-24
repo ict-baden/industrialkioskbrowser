@@ -135,6 +135,8 @@
         <item quantity="other">%d Profile. Die aktuelle Konfiguration wird ersetzt.</item>
     </plurals>
     <string name="config_imported">Konfiguration importiert</string>
+    <string name="import_notes">Hinweise zu dieser Konfiguration:</string>
+    <string name="config_not_saved">Die Änderung wurde nicht gespeichert</string>
     <string name="config_exported">Konfiguration exportiert</string>
     <string name="export_failed">Export fehlgeschlagen: %1$s</string>
     <string name="read_failed">Die Datei konnte nicht gelesen werden: %1$s</string>
@@ -227,6 +229,7 @@
     <string name="sound_scan_ok">Ton nach einem Scan</string>
     <string name="sound_error">Fehlerton</string>
     <string name="sound_summary">none, beep, error, tone:&lt;Hz&gt;:&lt;ms&gt; oder res:&lt;Name&gt;</string>
+    <string name="sound_invalid">Unbekannter Ton oder keine Ressource mit diesem Namen</string>
     <string name="section_error_pages">Fehlerseiten und Seitenanpassungen</string>
     <string name="show_http_errors">Eigene Seite bei Serverfehlern (4xx/5xx)</string>
     <string name="error_template">Vorlage der Fehlerseite</string>

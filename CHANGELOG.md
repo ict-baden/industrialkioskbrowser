@@ -33,6 +33,11 @@
 
 ### Fixed
 
+- **Settings that made the app forget everything:** the automatic text recognition without a pattern, or a sound
+  `res:<name>` without this resource, could be saved in the profile settings. At the next start the app could not read
+  its configuration and came up with the demo profile, without admin password and kiosk lock. The dialogs now refuse
+  both, nothing is saved that cannot be read again, and a device that is already in this state gets its configuration
+  back with the update, unless it has been configured again since.
 - `scanner.data.replace`: a `with` that refers to a group that does not exist (`$2`), or ends in `$` or a backslash,
   crashed the app with every matching scan. The import refuses it; if a device has it already, the scan is discarded
   with a message (`IKB-0044`).
