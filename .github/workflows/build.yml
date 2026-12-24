@@ -307,6 +307,8 @@ jobs:
           subject-path: |
             dist/*.apk
             dist/*.aab
+            dist/*.cdx.json
+            dist/SHA256SUMS.txt
 
       - name: Play-Versionshinweise prüfen
         if: env.SIGN == 'true' && env.PLAY == 'true' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')

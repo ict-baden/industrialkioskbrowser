@@ -59,6 +59,8 @@
   with a `keyboard.backKey` of your own; settings and exit still ask for their passwords.
 - **Messages for file fields:** tapping `<input type="file">` did nothing when `allowFileUpload` is off or the device has
   no app to choose files. It now shows `IKB-0015` or `IKB-0016`.
+- **Proof of origin for the SBOM and the checksums** of a release, as there was for the APK and the App Bundle
+  (`gh attestation verify <file> -R ict-baden/industrialkioskbrowser`).
 
 ### Changed
 
