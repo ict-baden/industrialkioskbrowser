@@ -34,6 +34,19 @@ class DocsTest {
         for (key in keys) assertTrue("docs/deployment.md: $key", table.any { it.startsWith("| `$key` |") })
     }
 
+    /** Own templates are written from the documentation, and the picture of the error page is made by the script. */
+    @Test
+    fun `every placeholder of the error page is documented and known to the screenshots`() {
+        val placeholders = Regex("\\{\\{(\\w+)}}").findAll(File("src/main/assets/status.html").readText()).map { it.groupValues[1] }.toSet()
+        assertTrue("$placeholders", placeholders.containsAll(listOf("title", "message", "auto")))
+        val configuration = File(root, "docs/configuration.md").readText()
+        val screenshots = File(root, "tools/screenshots/stage_web.py").readText()
+        for (name in placeholders) {
+            assertTrue("docs/configuration.md: $name", configuration.contains("`{{$name}}`"))
+            assertTrue("stage_web.py: $name", screenshots.contains("\"$name\": "))
+        }
+    }
+
     /** What the documents said up to 1.0.1; [NetworkManifestTest] checks that it no longer applies. */
     @Test
     fun `no document says that ML Kit sends usage statistics`() {

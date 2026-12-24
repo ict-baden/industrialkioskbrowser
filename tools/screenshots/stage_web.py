@@ -38,6 +38,7 @@ for key, value in {
     "color": "#0D47A1",
     "code": "Error code: IKB-0001",
     "retry": "Try again",
+    "auto": "This page reloads by itself as soon as the server is available again.",
     "lang": "en",
 }.items():
     status = status.replace("{{" + key + "}}", value)
