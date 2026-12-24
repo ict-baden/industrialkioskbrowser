@@ -1,8 +1,10 @@
 # Web integration
 
-For developers of the web apps that run in IndustrialKioskBrowser. An existing web app works
-**without any changes**: scans are typed into the focused field like keyboard input.
-Everything on this page is optional.
+For developers of the web apps that run in Industrial Kiosk Browser. An existing web app with input
+fields works **without any changes**: scans are typed into the focused field like keyboard input.
+Everything on this page is optional – with one exception: a page that collects the characters of a scan in
+`keydown` or `keypress` handlers of its own does not see them. The text arrives in one piece; only the
+terminator (Enter, Tab) is a key press. Such a page has to use the [scan event](#scan-event).
 
 <p align="center"><img src="images/screen-browser.png" width="300" alt="Demo page with scans"></p>
 
@@ -102,7 +104,9 @@ await IndustrialKioskBrowser.scanner.trigger(false);  // stop scanning
 await IndustrialKioskBrowser.scanner.trigger({ mode: "text" }); // text recognition (OCR) with the camera
 await IndustrialKioskBrowser.scanner.disable();       // scanner off until the next page load
 await IndustrialKioskBrowser.scanner.enable();
-const { name, enabled, pending, ready } = await IndustrialKioskBrowser.scanner.status();
+const { name, enabled, ocr, nfc, nfcOn, pending, ready } = await IndustrialKioskBrowser.scanner.status();
+// ocr: text recognition can be opened (scanner.ocr is on and the device has a camera)
+// nfc: the device can read NFC tags, nfcOn: NFC is switched on in the Android settings
 // pending: scans waiting in the queue, ready: a new scan would be delivered right away
 // (false while the scanner is off; scans already waiting then stay in the queue)
 await IndustrialKioskBrowser.scanner.busy();          // hold scans back while the page works …

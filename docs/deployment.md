@@ -169,11 +169,16 @@ and the managed configuration are not affected by it. Set an admin password firs
 or with the managed configuration key `admin_password` – or use the configuration file.
 
 ```bash
-adb shell am broadcast \
+adb shell "am broadcast \
   -a de.ictbaden.industrialkioskbrowser.action.INSTALL_CONFIG \
   -n de.ictbaden.industrialkioskbrowser/.provisioning.ConfigReceiver \
-  --es config '{"profiles":[{"name":"WMS","startUrl":"https://wms.example.com"}]}'   --es admin_password 'change-me'
+  --es config '{\"profiles\":[{\"name\":\"WMS\",\"startUrl\":\"https://wms.example.com\"}]}' \
+  --es admin_password 'change-me'"
 ```
+
+The double quotes around the whole command matter: `adb` hands it to the shell of the device, which would
+otherwise remove the quotes of the JSON (`Invalid JSON`, result code 3). The compressed form
+[`ICTZ1:…`](#qr-code) has no characters a shell changes and can stand there without any quotes.
 
 Result code (for ordered broadcasts): `-1` = installed, `2` = refused (admin password
 missing or wrong, locked after wrong passwords, or unmanaged device without a password),
@@ -233,6 +238,30 @@ because of its plain password, has to be configured again.
 
 ## Updates and signing
 
-Android only installs an update if the new APK is signed with the same key as the installed
-one. The current releases are **debug-signed**. When switching to a release key later, the
-app has to be uninstalled and reinstalled once (then distribute the configuration again).
+Android only installs an update if the new APK is signed with the same key as the installed one.
+**Every release since 0.7.0, the rolling build `latest` and the version in Google Play carry the same
+release key.** SHA-256 fingerprint of the certificate:
+
+```
+09ecfbc5891c919ce2262919b67ca83f15f2bcd4b7913ec9b14b7e6fc2935201
+```
+
+- An update installs over the version before and keeps the configuration. A device can also change
+  between Google Play and the APK; Android only refuses a version older than the installed one.
+- The app has to be installed anew, and configured again, only when it replaces one with another key or
+  package name: a release build you signed yourself, or *EnterpriseBrowser* and *Pforte* from before 0.7.0
+  (see [above](#deployment)). A debug build (`….debug`) is an app of its own next to the release.
+
+### Verify a download
+
+`SHA256SUMS.txt` is attached to every release. In the folder with the downloaded files:
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS.txt
+gh attestation verify IndustrialKioskBrowser-<version>.apk -R ict-baden/industrialkioskbrowser
+apksigner verify --print-certs IndustrialKioskBrowser-<version>.apk
+```
+
+The first command finds a damaged download. The second ([GitHub CLI](https://cli.github.com/)) proves that the
+file was built by the workflow of this repository: APK and App Bundle since 0.8.0, SBOM and checksums since
+1.1.0. The third (Android SDK, build-tools) prints the certificate; its SHA-256 digest has to be the one above.

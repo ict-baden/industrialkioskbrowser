@@ -317,7 +317,7 @@ off the user stays signed in** as long as the web app keeps its session in a coo
 | `terminator` | `enter` | Keys sent after inserting: `none`, `tab`, `enter`, `tab+enter`, `enter+tab` |
 | `injectIntoFocusedField` | `true` | Type the scan into the focused input field |
 | `genericIntent` | `auto` | Accept scans from the broadcast `<package>.action.BARCODE` (see *Others* below): `auto` = only on devices without a Zebra or Honeywell scanner, `on`, `off`. Any app on the device can send this broadcast and thus type fake scans – turn it `off` where no other scanner app is used. |
-| `engine` | `auto` | What reads the barcodes: `auto` = the scan engine of the device, or the camera if it has none; `hardware` = always the scan engine (as before 0.7.1); `camera` = always the camera, also on devices with a scan engine. |
+| `engine` | `auto` | What reads the barcodes: `auto` = the scan engine of the device, or the camera if it has none; `hardware` = always the scan engine (as before 0.8.0); `camera` = always the camera, also on devices with a scan engine. |
 
 | Device | Integration |
 |---|---|
@@ -329,7 +329,8 @@ off the user stays signed in** as long as the web app keeps its session in a coo
 Pages can control the scanner with meta tags – see [Web integration](web-integration.md).
 
 Every field of a profile except the lists (injections, key remapping, hotkeys, replacements and
-rules of the scan data) can also be changed on the device: **Settings → tap a profile**.
+rules of the scan data) and the template of the error page can also be changed on the device:
+**Settings → tap a profile**.
 
 ## `scanner.camera`
 
@@ -472,8 +473,7 @@ no end for such a request; then the first waiting scan is discarded with `IKB-00
 that a service worker answers without a network request start the wait only when the new page
 appears.
 
-Only `enabled` and `timeoutMs` are in *Settings → profile → Scanner*; the other fields are set in
-the JSON configuration.
+All fields are also in *Settings → profile → Scanner*.
 
 ## `scanner.data`
 
@@ -496,8 +496,8 @@ keystrokes never pass through the app.) The same fields exist in Industrial Keyb
 | `unmatched` | `send` | When `rules` exist and none matches: `send` (with the settings above) or `drop` |
 
 Order: GS replacement and trim → strip → remove spaces → replace → case → prefix and suffix. A
-code with nothing left is dropped. On the device, the dialog *Settings → profile → Scan data*
-offers every field except `replace` and `rules`.
+code with nothing left is dropped. On the device, *Settings → profile → Scan data* offers every field
+except `replace` and `rules`.
 
 **Rules** – the first rule whose conditions all match a code decides; its fields override the
 ones above for that code, fields left out keep them:

@@ -126,6 +126,20 @@
 - NFC: a tag read while the scanner is off no longer beeps and vibrates as if it had been entered.
 - An embedded frame could reload the page without end by calling the address of the *Try again* button.
 
+### Docs
+
+- [Deployment](docs/deployment.md#updates-and-signing) called the releases debug-signed and announced a reinstall. That
+  was wrong: every release since 0.7.0 carries the same release key, updates keep the configuration. New: how to check
+  a download (checksum, proof of origin, certificate).
+- [Deployment](docs/deployment.md#broadcast-intent-stagenow-adb): the `adb` command for `INSTALL_CONFIG` was refused as
+  `Invalid JSON`, because the shell of the device removed the quotes.
+- [Web integration](docs/web-integration.md): pages that read a scan from `keydown` events do not see its characters and
+  need the scan event; `scanner.status()` also returns `ocr`, `nfc` and `nfcOn`. The example in the README was no valid
+  JavaScript.
+- [Data and privacy](docs/data-and-privacy.md#what-is-stored-on-the-device): downloads are in the shared storage, where
+  other apps with the storage permission can read them up to Android 10; the counters for wrong passwords were missing.
+- [Limitations](docs/limitations.md#test-scope): what was tested on devices and what was not, brought up to date.
+
 ## [1.0.1] – 2026-11-30
 
 ### Added

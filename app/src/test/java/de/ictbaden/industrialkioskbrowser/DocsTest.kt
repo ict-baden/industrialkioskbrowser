@@ -47,6 +47,66 @@ class DocsTest {
         }
     }
 
+    /** Whoever reads that a release needs a reinstall sends people to devices for nothing. */
+    @Test
+    fun `releases are described with the release key of the workflow`() {
+        val key = Regex("RELEASE_CERT_SHA256: ([0-9a-f]{64})").find(File(root, ".github/workflows/build.yml").readText())!!.groupValues[1]
+        assertTrue("docs/deployment.md: fingerprint", File(root, "docs/deployment.md").readText().contains(key))
+        for (name in listOf("README.md", "docs/deployment.md", "docs/limitations.md")) {
+            assertFalse(name, text(File(root, name)).contains("debug-signed", ignoreCase = true))
+        }
+    }
+
+    /** `Industrial Kiosk Browser.beep()` is what a search and replace of the product name leaves behind. */
+    @Test
+    fun `JavaScript examples use names the bridge has`() {
+        val bridge = File("src/main/assets/js/bridge.js").readText()
+        val names = Regex("(\\w+): (?:function|Object)").findAll(bridge).map { it.groupValues[1] }.toSet()
+        assertTrue("$names", names.containsAll(listOf("beep", "scanner", "busy")))
+        val blocks = (docs + File(root, "README.md")).flatMap { file ->
+            Regex("```js\n(.*?)```", RegexOption.DOT_MATCHES_ALL).findAll(file.readText()).map { file.name to it.groupValues[1] }
+        }
+        assertTrue("no examples found", blocks.size >= 5)
+        for ((name, code) in blocks) {
+            assertFalse("$name: $code", code.contains("Industrial Kiosk Browser."))
+            for (call in Regex("IndustrialKioskBrowser\\.(?:scanner\\.)?(\\w+)").findAll(code)) {
+                assertTrue("$name: ${call.value}", call.groupValues[1] in names)
+            }
+        }
+    }
+
+    @Test
+    fun `every field of the scanner status is documented`() {
+        val handler = File("src/main/java/de/ictbaden/industrialkioskbrowser/web/BridgeHandler.kt").readText()
+        val fields = Regex("\\.put\\(\"(\\w+)\"").findAll(handler.substringAfter("\"scanner.status\"").substringBefore("\"scanner.busy\"")).map { it.groupValues[1] }.toList()
+        assertTrue("$fields", fields.containsAll(listOf("name", "ready")))
+        val example = File(root, "docs/web-integration.md").readText().substringBefore("IndustrialKioskBrowser.scanner.status()").substringAfterLast("const {")
+        for (field in fields) assertTrue("docs/web-integration.md: $field", Regex("\\b$field\\b").containsMatchIn(example))
+    }
+
+    /** "What is stored on the device" has to be complete. */
+    @Test
+    fun `every preferences file of the app is documented`() {
+        val names = File("src/main/java").walk().filter { it.extension == "kt" }
+            .flatMap { Regex("PREFS = \"(\\w+)\"").findAll(it.readText()) }.map { it.groupValues[1] }.toSet()
+        assertTrue("$names", names.size >= 2)
+        val privacy = File(root, "docs/data-and-privacy.md").readText()
+        for (name in names) assertTrue("docs/data-and-privacy.md: $name", privacy.contains("shared_prefs/$name.xml"))
+    }
+
+    @Test
+    fun `no outdated versions and states, no table torn apart by an empty line`() {
+        for (file in docs + File(root, "README.md")) {
+            val text = text(file)
+            for (old in listOf("0.7.1", "first review pending")) assertFalse("${file.name}: $old", text.contains(old))
+            val lines = file.readLines()
+            for (i in 1 until lines.size) {
+                if (!lines[i].startsWith("|") || lines[i - 1].startsWith("|")) continue
+                assertTrue("${file.name}:${i + 1} is no head of a table", lines.getOrNull(i + 1).orEmpty().matches(Regex("\\|[-:| ]+\\|")))
+            }
+        }
+    }
+
     /** What the documents said up to 1.0.1; [NetworkManifestTest] checks that it no longer applies. */
     @Test
     fun `no document says that ML Kit sends usage statistics`() {

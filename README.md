@@ -71,7 +71,7 @@
 adb install -r IndustrialKioskBrowser-<version>.apk
 ```
 
-Release APKs are signed by the CI – the current state is under [Limitations](docs/limitations.md#releases-and-updates).
+All releases are signed with the same key, so updates keep the configuration. How to check a download: [Updates and signing](docs/deployment.md#updates-and-signing).
 
 **2. Pick a configuration** – ready-made templates in [`examples/`](examples):
 
@@ -144,7 +144,7 @@ window.addEventListener('industrialkioskbrowser:scan', (e) => {
     openLocation(e.detail.data);
   }
 });
-Industrial Kiosk Browser.beep();             // JavaScript API on allowed hosts
+IndustrialKioskBrowser.beep();        // JavaScript API on allowed hosts
 ```
 
 Everything about events, meta tags and the JavaScript API: [Web integration](docs/web-integration.md).

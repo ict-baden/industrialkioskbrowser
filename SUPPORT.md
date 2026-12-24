@@ -25,5 +25,5 @@ Kontakt: [Impressum](https://ict-baden.de/impressum/)
 
 ## Konfiguration mitschicken / Send your configuration
 
-*Einstellungen → Configuration → Export to file* speichert die Konfiguration als JSON (ohne Klartext-Passwort, nur der Hash). Das beschleunigt jede Anfrage.
+*Einstellungen → Konfiguration → In Datei exportieren* speichert die Konfiguration als JSON (ohne Klartext-Passwort, nur der Hash). Das beschleunigt jede Anfrage.
 *Settings → Configuration → Export to file* saves the configuration as JSON (no plain-text password).

@@ -26,14 +26,21 @@ ICT Baden processes none of it.
 
 ## What is stored on the device
 
-In the app's private storage (other apps cannot read it):
+In the app's private storage, which other apps cannot read:
 
 | What | Content |
 |---|---|
 | `files/config.json` | The [configuration](configuration.md), including resources (logos, CSS, JS). Passwords only as salted PBKDF2 hashes. `config.json.bak` next to it is a second copy; `config.json.broken` is a damaged file that could not be read. |
 | `shared_prefs/provisioning.xml` | Which configuration sources were applied already, the last provisioning error and the notes on the last configuration (field names, no values). |
+| `shared_prefs/admin_gate.xml` | How many wrong passwords were entered in a row and until when the check is locked – separately for the dialogs, broadcasts and files. No passwords. |
 | Cookies, cache, web storage, service workers | Like any browser, for the configured web apps. Cleared when a profile with `clearCookiesOnStart` / `clearCacheOnStart` opens and, with `idle.clearData`, after a time without use; service workers and their caches only with both and Android System WebView 133 or newer ([Profiles](configuration.md#profiles)). |
-| `Android/data/<package>/files/Download/` | Files downloaded from web apps (only if `allowDownloads` is on). |
+| `cache/` | Copies of the sounds in the configuration (`res:…`), so that Android can play them. |
+
+**Downloads** from web apps (only if `allowDownloads` is on) are in the app's folder of the shared storage,
+`Android/data/<package>/files/Download/`. **Up to Android 10 every app with the storage permission can read them
+there**, from Android 11 on other apps cannot; someone with the unlocked device on USB can on every version. They
+stay until someone deletes them or the app is uninstalled. The [configuration file](deployment.md#configuration-file) in the
+folder above it is no safer, which is why the app deletes one with a plain password after reading it.
 
 Configuration and browser data are excluded from Android backup and device transfer.
 

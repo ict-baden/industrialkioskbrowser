@@ -7,8 +7,8 @@ Pages (all take ?delay=<ms>, the time the server needs to save, default 1500):
 
   /?mode=form   classic form: Enter posts it, the server waits, then redirects to the next page
   /?mode=js     JavaScript saves with fetch(), then loads the next page; &busy=1 reports
-                scanner.busy()/ready() through the JavaScript API (needs the default port 80 or 443,
-                the API is not available on other ports)
+                scanner.busy()/ready() through the JavaScript API (available on the port of the
+                profile's start URL and on ports an allowList entry names)
   /?mode=spa    JavaScript saves with fetch() and stays on the page (single-page app); &busy=1 as above
   &focus=<ms>   the field gets the focus only this long after the page loaded (tests "no field yet")
 

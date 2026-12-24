@@ -12,12 +12,14 @@
 
 | What | Status |
 |---|---|
-| Zebra devices with DataWedge | Supported through the DataWedge intent API |
+| Zebra devices with DataWedge | Supported through the DataWedge intent API. Earlier versions were checked on a Zebra device with Android 15; what is new in 1.1.0 only on the emulator before its release |
 | Honeywell (Data Collection Service) | **Untested on hardware** – implemented from the documented intent API, the barcode types from the symbology chart of the Honeywell user guides |
-| Other Android devices | Run as a plain kiosk browser; scans only from a scanner app that sends the generic broadcast |
+| Other Android devices | Run as a kiosk browser; barcodes are read with the camera (since 0.8.0) or come from a scanner app that sends the generic broadcast |
+| Scanning with the camera | Settings, aiming and the text after the scan in unit tests; no documented test on a device |
+| Text recognition, NFC tags | Tried on a Zebra device when they were added (0.8.0), otherwise unit tests |
 | SOTI MobiControl, Intune, Workspace ONE | Managed configuration follows the Android standard; not tested against each EMM |
 | Android 8–10 | Only in unit tests (Robolectric), not on a device |
-| Fast scanning (3–19 scans/s) | Measured on an Android 15 emulator with the generic scan broadcast, not on a Zebra device: [Scan stress test](testing-scan-stress.md) |
+| Fast scanning | With the scan queue (since 0.9.0) on a Zebra device with Android 15: 200 scan broadcasts without a pause, about 20 a second, all saved in order with `maxPending: 200` ([Testing the scan queue](testing-scan-queue.md#measured)). Not measured with the scan engine itself. Before that on an emulator, 0.7.0: [Scan stress test](testing-scan-stress.md) |
 
 Everything else is covered by unit tests (`./gradlew testDebugUnitTest`): configuration format and
 examples, URL policy, scan delivery, provisioning rules, back navigation, store texts.
@@ -66,6 +68,9 @@ These are deliberate, because many warehouse and production web apps run in an i
 
 ## Scanner
 
+- **The characters of a scan are no key presses.** The text is inserted into the field in one piece (`input` and
+  `change` events), only the terminator is a key. A page that collects the characters in `keydown` handlers of its own
+  gets the terminator at most; it has to use the [scan event](web-integration.md#scan-event).
 - **Scans are also typed into password fields**, followed by the terminator – like a hardware
   scanner in keyboard mode. That is intended: signing in with a badge barcode needs it. A page that
   does not want it calls `preventDefault()` on the scan event while a password field has the focus
@@ -128,6 +133,7 @@ still pending. The documentation is in English.
   `de.ictbaden.industrialkioskbrowser`, so Android treats it as a new app:
   there is no in-place update, and the old app keeps its data until it is uninstalled. See
   [Deployment](deployment.md) for the switch.
-- Release APKs and the App Bundle for Google Play are signed by the CI with the release key of the
-  new package name; the rolling `latest` build of `main` carries the same signature.
+- Release APKs, the App Bundle for Google Play and the rolling `latest` build of `main` are signed by the CI
+  with the same release key, so updates install over each other. Fingerprint and how to check a download:
+  [Deployment](deployment.md#updates-and-signing).
 - The app does not update itself; updates come from the EMM or Google Play.

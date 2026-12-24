@@ -24,7 +24,7 @@ addresses) served from the host (`http://10.0.2.2:8765/`), scans sent with the g
 | Tap on the launcher icon keeps the web session | ✅ | ✅ | pass | Page not reloaded, a page counter keeps running. Only holds when the task was started by the launcher (`MAIN`/`LAUNCHER` intent); `am start -n …` without that action adds a second start screen – a test artefact, not a bug. |
 | `INSTALL_CONFIG` while a profile is open takes effect right away | ✅ | ✅ | pass | `result=-1`, session restarts within ~0.3 s with the new profile name and allow list. |
 | Configuration file while a profile is open takes effect right away | ✅ | ✅ | pass | Applied within the 5 s check, file deleted (it contained the password). |
-| Configuration file needs the admin password | ✅ | ✅ | pass | Without or with a wrong `global.adminPassword`: refused (`admin_password is missing or wrong`), file stays, profile unchanged. With the right one: applied and deleted. The first file on a fresh install (no password yet) is accepted on Android 11+ as documented. |
+| Configuration file needs the admin password | ✅ | ✅ | pass | Without or with a wrong `global.adminPassword`: refused (`admin_password is missing or wrong`), file stays, profile unchanged. With the right one: applied and deleted. (Since 1.1.0 a refused file with a plain password is deleted as well.) The first file on a fresh install (no password yet) is accepted on Android 11+ as documented. |
 | `INSTALL_CONFIG` needs the admin password | ✅ | ✅ | pass | `result=2` without or with a wrong `admin_password`; the refusal shows under *Settings → Last provisioning error* (`IKB-0100`). |
 | `examples/minimal.json` | ✅ | ✅ | pass | Profile "Intranet", opens on start (error page `IKB-0001`, the host does not exist). |
 | `examples/sap-its-mobile.json` | ✅ | ✅ | pass | Profile "SAP mobile", opens on start, portrait. Sets the admin password to `CHANGE-ME`. |
@@ -73,7 +73,7 @@ Chromium build of WebView 162. Test server on the host that logs every request w
 
 | Test | Result | Notes |
 |---|---|---|
-| Server down when the app starts, up again after 48 s ([`errorPages.autoRetry`](configuration.md#errorpages-and-sounds)) | pass, also 162 | The page appeared 12 s later without a tap; the server saw a single request for it |
+| Server down when the app starts, up again after 49 s ([`errorPages.autoRetry`](configuration.md#errorpages-and-sounds)) | pass, also 162 | The page appeared 12 s later without a tap; the server saw a single request for it |
 | Server back, but 503 for 40 s | pass | Error page stayed, page appeared by itself after the third try; with 503 right at the start the server's own page is shown, as before |
 | Network switched off, then on | pass | Page there 3 s later (observation #41 of the first run is settled) |
 | Form sent while the server was down | pass | Reloaded with GET and without the form data, "back" leads to the form |
@@ -84,6 +84,9 @@ Chromium build of WebView 162. Test server on the host that logs every request w
 | Menu left open | pass | Closed by the reset |
 | Page that calls `scanner.busy()` all the time | pass | No reset in 100 s |
 | App killed in the background, reopened after the time | pass (162) | Start page, signed out |
+| Update from the release 1.0.1 to 1.1.0 (release builds, signed with the debug key for the test) with two profiles, passwords, branding, resources and an injection | pass | Stored configuration unchanged, profile opens at the start in its colours and language, admin password still valid. With the server down the error page then reloads by itself, although the configuration does not mention `autoRetry` |
+| `INSTALL_CONFIG` with the command from [Deployment](deployment.md#broadcast-intent-stagenow-adb), copied as it is, and with an `ICTZ1:` text without quotes | pass | `result=-1`; the command documented before gave `result=3`, `Invalid JSON` |
+| Scan queue with `scanner.busy()` on port 8767, the port of the start URL ([scenarios 3 and 5](testing-scan-queue.md#scenarios)) | pass | 10 of 10 and 5 of 5 scans saved, in order |
 | HTTP authentication, then a reset with `clearData` | 162: pass, 124: signed in still | [Limitations](limitations.md#security-trade-offs-for-intranets) |
 
 ## How the tests were run
@@ -92,9 +95,10 @@ Chromium build of WebView 162. Test server on the host that logs every request w
   (and `android-35`), started headless with `emulator -avd … -no-window -no-audio -no-snapshot -memory 2048`.
 - APK: `apksigner sign --ks ~/.android/debug.keystore …` on `app-release-unsigned.apk`;
   `adb install -r`. The old build for the update test was built from commit 8630ba3 in a git worktree.
-- Broadcasts: `adb shell am broadcast -a de.ictbaden.industrialkioskbrowser.action.INSTALL_CONFIG
-  -n de.ictbaden.industrialkioskbrowser/.provisioning.ConfigReceiver --es config "$(cat file.json)"
-  --es admin_password '…'` (the result code and message are printed), scans as in
+- Broadcasts: `adb shell "am broadcast -a de.ictbaden.industrialkioskbrowser.action.INSTALL_CONFIG
+  -n de.ictbaden.industrialkioskbrowser/.provisioning.ConfigReceiver --es config '$(cat file.json)'
+  --es admin_password '…'"` (the result code and message are printed; the file must not contain a single
+  quote, see [Deployment](deployment.md#broadcast-intent-stagenow-adb)), scans as in
   [Web integration](web-integration.md#testing-without-a-scanner).
 - Configuration file: on the emulator the shell user may not write into `Android/data/<package>/files`
   (`adb push` fails with *Permission denied* on API 30 and 35). Workaround on the emulator only: `adb root`,
