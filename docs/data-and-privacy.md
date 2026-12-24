@@ -31,7 +31,7 @@ In the app's private storage (other apps cannot read it):
 |---|---|
 | `files/config.json` | The [configuration](configuration.md), including resources (logos, CSS, JS). Passwords only as salted PBKDF2 hashes. `config.json.bak` next to it is a second copy; `config.json.broken` is a damaged file that could not be read. |
 | `shared_prefs/provisioning.xml` | Which configuration sources were applied already, the last provisioning error and the notes on the last configuration (field names, no values). |
-| Cookies, cache, web storage | Like any browser, for the configured web apps. Cleared per profile with `clearCookiesOnStart` / `clearCacheOnStart`. |
+| Cookies, cache, web storage, service workers | Like any browser, for the configured web apps. Cleared when a profile with `clearCookiesOnStart` / `clearCacheOnStart` opens, service workers and their caches only with both and Android System WebView 133 or newer ([Profiles](configuration.md#profiles)). |
 | `Android/data/<package>/files/Download/` | Files downloaded from web apps (only if `allowDownloads` is on). |
 
 Configuration and browser data are excluded from Android backup and device transfer.
@@ -80,5 +80,8 @@ On the device, the browser exchanges broadcasts with scanner services and the MD
 
 ## Deleting everything
 
-- A profile with `clearCookiesOnStart` and `clearCacheOnStart` starts without old browser data.
+- A profile with `clearCookiesOnStart` and `clearCacheOnStart` starts without old browser data: cookies,
+  cache, local storage and IndexedDB. Service workers and what they keep in their caches (Cache Storage,
+  used by web apps that also work offline) are deleted with it from Android System WebView 133 on; an older
+  WebView offers no way to delete them, so they stay on the device (before 1.1.0 they always did).
 - Android *Settings → Apps → Industrial Kiosk Browser → Storage → Clear storage*, or uninstalling the app, removes all of it.

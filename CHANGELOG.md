@@ -29,6 +29,10 @@
 - **Camera without an allow list.** Once the app had the camera permission, every web page got the camera without a
   question when the profile had no `allowList`. **Behaviour change:** without a list only pages on the host of the start
   URL and its subdomains get it; add the host to the `allowList` when the page with the camera is somewhere else.
+- **Data of the session before:** `clearCacheOnStart` and `clearCookiesOnStart` left service workers and their caches
+  (Cache Storage) on the device, with everything an offline-capable web app keeps there. With both switches on they are
+  deleted, too, if the Android System WebView is version 133 or newer; older versions cannot do it
+  ([Limitations](docs/limitations.md)). With `clearCookiesOnStart` the start page now waits until the cookies are gone.
 
 ### Added
 

@@ -44,7 +44,6 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ImageButton
@@ -149,6 +148,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
     /** The address behind the error page on screen; "Try again" and *Reload* load it. */
     private var failedUrl: String? = null
+
+    /** The data of the session before is being deleted; the start page follows by itself. */
+    private var clearing = false
 
     /** The error page on screen says "no connection" (not a certificate or HTTP error): worth another try when the network returns. */
     private var failedByNetwork = false
@@ -357,8 +359,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            clearDataIfConfigured()
-            loadStart()
+            clearDataAndStart()
         } else if (statusPageShown()) {
             // Of an error page the WebView restores the entry but not the content: a white page without a button.
             failedUrl = savedInstanceState.getString(STATE_FAILED_URL)
@@ -590,17 +591,23 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private fun isSupported(feature: String) =
         runCatching { WebViewFeature.isFeatureSupported(feature) }.getOrDefault(false)
 
-    private fun clearDataIfConfigured() {
-        if (profile.clearCacheOnStart) {
-            webView.clearCache(true)
-            WebStorage.getInstance().deleteAllData()
+    /** The start page only loads once the data is gone, otherwise it would still be signed in or find old content. */
+    private fun clearDataAndStart() {
+        clearing = profile.clearCacheOnStart || profile.clearCookiesOnStart
+        if (!clearing) {
+            loadStart()
+            return
         }
-        if (profile.clearCookiesOnStart) CookieManager.getInstance().removeAllCookies(null)
+        BrowsingData.clear(webView, cache = profile.clearCacheOnStart, cookies = profile.clearCookiesOnStart) {
+            clearing = false
+            if (!isDestroyed) loadStart()
+        }
     }
 
     // endregion
 
     private fun loadStart() {
+        if (clearing) return
         failedUrl = null
         webView.loadUrl(profile.startUrl)
     }

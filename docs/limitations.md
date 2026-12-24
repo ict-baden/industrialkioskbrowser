@@ -56,6 +56,9 @@ These are deliberate, because many warehouse and production web apps run in an i
 - **Configuration from other apps** (`INSTALL_CONFIG`, file in the app folder) needs the admin
   password once one is set. On an EMM-managed device **without** admin password every app may
   send a configuration – always set one ([Deployment](deployment.md)).
+- **Clearing on start does not reach everything on an old WebView.** Service workers and their caches
+  need `clearCacheOnStart` **and** `clearCookiesOnStart` and Android System WebView 133 or newer
+  (tested with 162; 124 leaves them). On shared devices keep the WebView up to date.
 - **Google Safe Browsing** of the Android System WebView stays on ([Data and privacy](data-and-privacy.md)).
 
 ## Scanner

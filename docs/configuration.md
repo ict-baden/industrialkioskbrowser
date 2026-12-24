@@ -140,8 +140,8 @@ for anything signed with it.
 | `allowList` | `[]` | Allowed hosts including subdomains (`example.com` also allows `a.example.com`). **Empty = every host allowed** – set an allow list on kiosk devices. The host of the start URL is always allowed. Applies to main-frame navigations and to downloads. One text with commas (`"example.com, sso.example.org"`) is read as well since 1.1.0 (before, it was ignored and every host was allowed; a device that has applied such a configuration needs it again); a value of another type is refused. Without a list, only pages of the start URL's host (and its subdomains) may use the camera. |
 | `launchOnStartup` | `false` | Open this profile directly when the app starts |
 | `userAgent` | default | Custom user agent; `{default}` is replaced by the default user agent |
-| `clearCacheOnStart`, `clearCookiesOnStart` | `false` | Clear when the profile opens (e.g. a fresh SAP session) |
-| `allowFileUpload` | `false` | Allow `<input type="file">` |
+| `clearCacheOnStart`, `clearCookiesOnStart` | `false` | Clear when the profile opens (e.g. a fresh SAP session): `clearCacheOnStart` the cache and the web storage, `clearCookiesOnStart` the cookies. All profiles share this data. **Service workers and their caches (Cache Storage) only go when both are on** and the Android System WebView is version 133 or newer; the menu item *Clear cache* does not touch them either. With `clearCookiesOnStart` the start page loads once the cookies are gone (since 1.1.0). |
+| `allowFileUpload` | `false` | Allow `<input type="file">`. When it is off, tapping such a field shows `IKB-0015` |
 | `allowDownloads` | `true` | Downloads through the Android DownloadManager. With an `allowList` only files from allowed hosts are downloaded (`IKB-0014` otherwise). Switch it off on kiosk devices that do not need downloads. |
 
 ### `allowList` entries
