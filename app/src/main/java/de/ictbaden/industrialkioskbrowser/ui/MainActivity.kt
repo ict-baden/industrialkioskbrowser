@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -45,10 +48,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var header: LinearLayout
     private lateinit var empty: View
 
+    /** A new managed configuration while the list is in front; [configListener] shows it. */
     private val restrictionsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Provisioning.applyAll(context)
-            refresh()
+        }
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val configCheck = Runnable { onConfiguration() }
+
+    /**
+     * Registered while the list is in front. The settings are a screen of their own, so a change now comes from the
+     * EMM, a file or a broadcast. Runs afterwards on the UI thread, outside the store's lock.
+     */
+    private val configListener: (AppConfig) -> Unit = {
+        mainHandler.removeCallbacks(configCheck)
+        mainHandler.post(configCheck)
+    }
+
+    private val fileCheck = object : Runnable {
+        override fun run() {
+            Provisioning.applyFiles(this@MainActivity)
+            mainHandler.postDelayed(this, Provisioning.FILE_CHECK_INTERVAL_MS)
         }
     }
 
@@ -82,10 +104,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         Provisioning.applyAll(this)
-        if (savedInstanceState == null && !autoLaunched) {
-            autoLaunched = true
-            ConfigStore.get(this).config.profiles.firstOrNull { it.launchOnStartup }?.let(::open)
-        }
+        if (savedInstanceState == null) openStartupProfile()
     }
 
     override fun onResume() {
@@ -97,12 +116,33 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         Provisioning.applyAll(this)
-        refresh()
+        onConfiguration()
+        ConfigStore.get(this).addListener(configListener)
+        mainHandler.postDelayed(fileCheck, Provisioning.FILE_CHECK_INTERVAL_MS)
     }
 
     override fun onPause() {
         unregisterReceiver(restrictionsReceiver)
+        ConfigStore.get(this).removeListener(configListener)
+        mainHandler.removeCallbacks(configCheck)
+        mainHandler.removeCallbacks(fileCheck)
         super.onPause()
+    }
+
+    /**
+     * Shows the current configuration. One that came from outside may be the first real one of this device, so its
+     * startup profile opens now. Not after a change in the settings: whoever set it there comes back to the list.
+     */
+    private fun onConfiguration() {
+        refresh()
+        if (Provisioning.takeArrived()) openStartupProfile()
+    }
+
+    private fun openStartupProfile() {
+        if (autoLaunched) return
+        val profile = ConfigStore.get(this).config.profiles.firstOrNull { it.launchOnStartup } ?: return
+        autoLaunched = true
+        open(profile)
     }
 
     private fun refresh() {
@@ -199,7 +239,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Auto-launch only once per process, not every time the launcher is recreated. */
-        private var autoLaunched = false
+        /** The startup profile opens once per process, not every time the list is created or comes back. */
+        @VisibleForTesting
+        internal var autoLaunched = false
+
+        /** After *Exit* the next start of the app is a new one, although the process may still be there. */
+        fun onExit() {
+            autoLaunched = false
+        }
     }
 }

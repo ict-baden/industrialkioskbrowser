@@ -62,6 +62,21 @@ class ConfigChangeTest {
     }
 
     @Test
+    fun `the startup profile is left to the profile list only when the open profile is gone`() {
+        val browser = openDemo()
+        Provisioning.takeArrived()
+        send(NEW_URL)
+        assertRestarted(browser)
+        assertFalse(Provisioning.takeArrived())
+
+        val replaced = openDemo()
+        sendConfig("""{"profiles":[{"id":"kiosk","startUrl":"$NEW_URL","launchOnStartup":true}]}""")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(replaced.get().isFinishing)
+        assertTrue(Provisioning.takeArrived())
+    }
+
+    @Test
     fun `a new password keeps the session`() {
         val browser = openDemo()
         ConfigStore.get(context).update { it.copy(global = it.global.copy(exitPasswordHash = PasswordHasher.hash("exit"))) }
@@ -95,8 +110,10 @@ class ConfigChangeTest {
         return Robolectric.buildActivity(BrowserActivity::class.java, intent).setup()
     }
 
-    private fun send(url: String) {
-        val intent = Intent(context.packageName + ConfigReceiver.ACTION_SUFFIX).putExtra(ConfigReceiver.EXTRA_CONFIG, config(url))
+    private fun send(url: String) = sendConfig(config(url))
+
+    private fun sendConfig(json: String) {
+        val intent = Intent(context.packageName + ConfigReceiver.ACTION_SUFFIX).putExtra(ConfigReceiver.EXTRA_CONFIG, json)
         ConfigReceiver().onReceive(context, intent)
     }
 

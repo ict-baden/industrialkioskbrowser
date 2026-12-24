@@ -47,6 +47,7 @@ class ConfigReceiver : BroadcastReceiver() {
         try {
             val parsed = ConfigJson.parseWithWarnings(json)
             val imported = store.import(parsed.config)
+            Provisioning.markArrived()
             Provisioning.reportError(context, "INSTALL_CONFIG", null)
             Provisioning.reportWarnings(context, "INSTALL_CONFIG", parsed.warnings)
             val warnings = if (parsed.warnings.isEmpty()) "" else "; warnings: ${parsed.warnings.joinToString("; ")}"

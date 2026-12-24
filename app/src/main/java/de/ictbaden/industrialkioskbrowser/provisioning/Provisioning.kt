@@ -41,6 +41,12 @@ object Provisioning {
     private const val KEY_FILE_PREFIX = "file:"
     private const val KEY_INCOMPLETE_PREFIX = "incomplete:"
 
+    /** Configuration files have no change broadcast: screens in front look at them this often. */
+    const val FILE_CHECK_INTERVAL_MS = 5_000L
+
+    /** Set when a source outside the app changed the configuration, until [takeArrived]. Main thread only. */
+    private var arrived = false
+
     /** A file that is no JSON and was written to this recently may not be complete yet. */
     private const val UNFINISHED_MS = 30_000L
 
@@ -255,16 +261,32 @@ object Provisioning {
         remember(context, key, fingerprint, if (incomplete) versionCode else null)
     }
 
+    /** The EMM, a file or a broadcast changed the configuration. Changes in the settings are not reported here. */
+    fun markArrived() {
+        arrived = true
+    }
+
+    /**
+     * Whether a configuration has come from outside since the last call. The profile list then opens the startup
+     * profile: on a new device the app is often started before its configuration is there.
+     */
+    fun takeArrived(): Boolean = arrived.also { arrived = false }
+
     /** Returns why [block] failed, `null` when it did not. */
-    private fun runSource(context: Context, source: String, block: () -> Unit): String? = try {
-        block()
-        prefs(context).edit { remove(KEY_LAST_ERROR) }
-        Log.i(TAG, "Applied configuration from $source")
-        null
-    } catch (e: Exception) {
-        Log.e(TAG, "Configuration from $source rejected", e)
-        reportError(context, source, e.message.orEmpty())
-        e.message.orEmpty()
+    private fun runSource(context: Context, source: String, block: () -> Unit): String? {
+        val before = ConfigStore.get(context).config
+        return try {
+            block()
+            prefs(context).edit { remove(KEY_LAST_ERROR) }
+            Log.i(TAG, "Applied configuration from $source")
+            null
+        } catch (e: Exception) {
+            Log.e(TAG, "Configuration from $source rejected", e)
+            reportError(context, source, e.message.orEmpty())
+            e.message.orEmpty()
+        } finally {
+            if (ConfigStore.get(context).config != before) markArrived()
+        }
     }
 
     private fun fingerprint(bundle: Bundle): String =

@@ -92,6 +92,7 @@ import de.ictbaden.industrialkioskbrowser.ui.ActionSheet
 import de.ictbaden.industrialkioskbrowser.ui.AppLanguage
 import de.ictbaden.industrialkioskbrowser.ui.Brand
 import de.ictbaden.industrialkioskbrowser.ui.Dialogs
+import de.ictbaden.industrialkioskbrowser.ui.MainActivity
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -256,7 +257,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private val fileCheck = object : Runnable {
         override fun run() {
             Provisioning.applyFiles(this@BrowserActivity)
-            mainHandler.postDelayed(this, FILE_CHECK_INTERVAL_MS)
+            mainHandler.postDelayed(this, Provisioning.FILE_CHECK_INTERVAL_MS)
         }
     }
 
@@ -270,6 +271,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         val current = ConfigStore.get(this).config
         if (current === config) return false
         val updated = current.profile(profile.id)
+        // The session goes on with the new configuration: the profile list need not open the startup profile for it.
+        if (updated != null) Provisioning.takeArrived()
         if (updated == profile && current.resources == config.resources && withoutPasswords(current) == withoutPasswords(config)) {
             config = current
             return false
@@ -394,7 +397,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             .onFailure { Log.w(TAG, "No network callback, the error page will not reload by itself", it) }
         Provisioning.applyAll(this)
         if (restartIfConfigChanged()) return
-        mainHandler.postDelayed(fileCheck, FILE_CHECK_INTERVAL_MS)
+        mainHandler.postDelayed(fileCheck, Provisioning.FILE_CHECK_INTERVAL_MS)
         webView.onResume()
         scanner.start()
         if (profile.scanner.enabled) nfc.start(profile.scanner.nfc)
@@ -877,6 +880,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         if (activityManager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) {
             runCatching { stopLockTask() }
         }
+        MainActivity.onExit()
         finishAffinity()
     }
 
@@ -1200,7 +1204,6 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
         private const val TAG = "BrowserActivity"
-        private const val FILE_CHECK_INTERVAL_MS = 5_000L
         private const val STATE_FAILED_URL = "failed_url"
 
         /** "Back" this often within this time opens the menu, whatever the page does with it. */

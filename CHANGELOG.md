@@ -77,6 +77,10 @@
   with a message (`IKB-0044`).
 - **One failing injection stopped all others** of the page, for example a regular expression with `(?i)`, which
   JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
+- **The startup profile did not open when the configuration came after the first start of the app**, which is usual on a
+  new device. It now opens as soon as the configuration arrives from the MDM, as a file or with `INSTALL_CONFIG`, while
+  the profile list is in front. **Behaviour change:** after *Exit* it opens again with the next start of the app; before,
+  the profile list appeared as long as Android kept the app in memory.
 - **Scans in number and email fields** were appended to the content even when all of it was selected (`12345` became
   `1234567890`), and the next scan then waited until it was discarded. They replace it now, as in text fields.
 - **Scans that were still waiting were typed into pages with the scanner switched off** (meta tag, `scanner.disable()`).

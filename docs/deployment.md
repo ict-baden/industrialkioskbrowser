@@ -106,7 +106,9 @@ The app reads `industrialkioskbrowser.json` from
 
 A file is applied as soon as its timestamp or size changes – when the app starts, when you
 return to the profile list or to an open profile, and within about five seconds while a profile
-is open. An open profile whose settings changed starts again with the new configuration.
+or (since 1.1.0) the profile list is open. An open profile whose settings changed starts again with
+the new configuration. On the profile list, a profile with `launchOnStartup` in it opens by itself if
+none has been opened that way since the app was started.
 
 Both folders are checked like a broadcast, because other apps can write into them: the app
 folder before Android 11 (any app with storage permission), `/enterprise/usr/` on every Android
