@@ -86,11 +86,18 @@ the administrator usually limits it to an allow list.
   transmits what the user enters into a web page to that web page's server – the servers the
   device owner configures as start URL and allow list (an empty allow list allows every host).
   Google Safe Browsing in the Android System WebView stays on (a function of Android, not of the
-  app). The text recognition library Google ML Kit may send anonymous usage statistics to Google
-  (no pictures, no recognised text); declare this as Google's SDK data collection in the form
-  ("App info and performance → diagnostics", collected, not shared, not optional) if the current
-  Play definitions require it for SDKs. Re-check this answer against the current Play definitions
-  before submitting.
+  app). Re-check this answer against the current Play definitions before submitting.
+- **The answer "No" holds from 1.1.0 on.** The text recognition library Google ML Kit collects usage
+  statistics (device, app version, performance, an identifier of the installation; Google's
+  [data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)). Since 1.1.0 the app removes
+  the upload backend of Google's `datatransport` library from its manifest, so they are discarded on the
+  device, and it opts out of the diagnostic data of the WebView. Up to 1.0.1 ML Kit sent them whenever text
+  recognition was used.
+- Check before submitting, on the APK of the release: `.github/scripts/check-manifest.sh <apk>` (needs
+  `ANDROID_HOME`). The CI runs it for every signed build, `NetworkManifestTest` checks the same with the unit tests.
+  On a device, open the text recognition and look at Logcat: `Transport backend 'cct' is not registered` is right,
+  `Making request to: https://firebaselogging.googleapis.com/…` is not. A new or updated Google library can bring its
+  own way of sending data: read the data disclosure of the library first.
 - Encryption in transit: the configured web apps decide (HTTPS recommended; the app enforces
   strict TLS checks).
 - Data deletion: no account, nothing to delete on our side; *Clear storage* removes everything

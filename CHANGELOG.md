@@ -39,6 +39,11 @@
 - **System log (Logcat):** release builds no longer write the console messages of the pages there, which can contain
   scans or tokens, nor the full address of a page with a certificate from `global.trustedCertificates`. Messages of
   service workers still appear, the app has no say in them.
+- **No usage statistics to Google.** Whenever text recognition was opened, Google's ML Kit sent usage statistics to
+  Google (device model, app version, duration, an identifier of the installation; no pictures, no text). The
+  documentation said that the app cannot switch this off. It can: the part that sends them is no longer registered in
+  the app, so they are discarded on the device, and what 1.0.x had not sent yet is deleted. The app also opts out of the
+  diagnostic data of the Android System WebView. See [Data and privacy](docs/data-and-privacy.md#text-recognition-ml-kit).
 
 ### Added
 

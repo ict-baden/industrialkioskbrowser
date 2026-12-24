@@ -98,8 +98,8 @@ Google-Play-services-Bibliotheken unter Googles Bedingungen. Alles andere ist Op
    play-services-mlkit-text-recognition-common 19.1.0; com.google.android.odml:image 1.0.0-beta1
    Copyright Google LLC
    Licence: ML Kit Terms of Service, https://developers.google.com/ml-kit/terms (not open source).
-   ML Kit runs on the device. It may send anonymous usage and performance statistics to Google
-   (see docs/data-and-privacy.md); the recognised text is not sent.
+   ML Kit runs on the device. The app removes the upload backend of Google datatransport (part 14), so
+   ML Kit cannot send its usage statistics to Google (see docs/data-and-privacy.md).
    ML Kit itself contains open-source parts (among others TensorFlow Lite Support, Guava, Dagger,
    Checker Framework annotations, JSR 305/330, Kotlin, AndroidX); Google lists them with their licence
    texts in third_party_licenses.txt inside the ML Kit libraries.
@@ -110,7 +110,8 @@ Google-Play-services-Bibliotheken unter Googles Bedingungen. Alles andere ist Op
    Copyright Google LLC
    Licence: Android Software Development Kit License, https://developer.android.com/studio/terms (not open source)
 
-14. Firebase components and encoders, Google datatransport - used by ML Kit (usage statistics)
+14. Firebase components and encoders, Google datatransport - used by ML Kit (usage statistics; inactive here,
+   the upload backend is removed from the manifest)
    Artifacts: com.google.firebase:firebase-components 16.1.0, firebase-annotations 16.0.0,
    firebase-encoders 16.1.0, firebase-encoders-json 17.1.0; com.google.android.datatransport:transport-api 2.2.1,
    transport-backend-cct 2.3.3, transport-runtime 2.2.6

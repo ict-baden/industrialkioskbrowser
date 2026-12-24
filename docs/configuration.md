@@ -320,8 +320,8 @@ above, in the whole picture and at a higher resolution.
 
 Text recognition (OCR) with the camera – serial numbers, batch numbers, best-before dates, meter
 readings that have no barcode. Recognition with Google ML Kit (bundled Latin model) on the device;
-see [Data and privacy](data-and-privacy.md#text-recognition-ml-kit) for what ML Kit sends to
-Google. The camera screen gets a switch **Barcode | Text**. Text recognition is also in the menu
+nothing is sent to Google ([Data and privacy](data-and-privacy.md#text-recognition-ml-kit), with
+what applied up to 1.0.1). The camera screen gets a switch **Barcode | Text**. Text recognition is also in the menu
 (*Recognise text*) and in the JS bridge (`scanner.trigger({mode: "text"})`) – on devices with a
 scan engine too, as long as there is a camera. The recognised text goes through
 [`scanner.data`](#scannerdata) with the type `ocr` and reaches the page with `source: "ocr"`.

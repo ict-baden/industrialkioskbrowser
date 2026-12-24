@@ -12,13 +12,14 @@
 ## Summary
 
 Industrial Kiosk Browser **sends no data to ICT Baden**. There is no telemetry, no crash reporting,
-no update check and no account. The text recognition library of Google (ML Kit) may send anonymous
-usage statistics to Google – see [Text recognition](#text-recognition-ml-kit). The browser connects to the web apps you configure (the start
+no update check and no account. The browser connects to the web apps you configure (the start
 URLs) and to the pages they lead to. With an `allowList` only those hosts can be opened;
 **with an empty `allowList` every host is allowed** – set one for kiosk devices.
 
 The Android System WebView, which renders the pages, checks addresses against Google Safe
-Browsing (see [Connections](#connections)).
+Browsing (see [Connections](#connections)). Since 1.1.0 the app has switched off what the Google
+components in it could report about their use: the statistics of the text recognition library
+([ML Kit](#text-recognition-ml-kit)) and the diagnostic data of the WebView.
 
 The operator of the devices (your company) is responsible for the data in those web apps;
 ICT Baden processes none of it.
@@ -43,8 +44,8 @@ Configuration and browser data are excluded from Android backup and device trans
 | The web apps of your profiles | When a profile is opened, and to the hosts its pages navigate to. With an `allowList` only those hosts; with an empty `allowList` any host. |
 | Google Safe Browsing (by the Android System WebView) | While pages load, the WebView compares shortened hashes of the addresses with a list from Google to warn about malware and phishing. This is a feature of Android that Industrial Kiosk Browser deliberately leaves on; the app adds nothing to it. |
 | Links in *Settings → Info* (source code, support, website, legal notice) | Only when you tap them; they open in the device's browser. |
-
-| Google (ML Kit usage statistics) | Possibly after text recognition was used – see [Text recognition](#text-recognition-ml-kit). |
+| Google (usage statistics of ML Kit) | **Not since 1.1.0.** Up to 1.0.1 when text recognition was used – see [Text recognition](#text-recognition-ml-kit). |
+| Google (diagnostic data of the Android System WebView) | **Not since 1.1.0**: the app opts out of it (`android.webkit.WebView.MetricsOptOut`). Up to 1.0.1 only if the user of the device had agreed to send diagnostic data to Google. |
 
 A web page can use the camera only on a host of the `allowList` or, without a list, on the host of the start
 URL and its subdomains. Android asks once for the app, not for each page. The pictures then go to that web
@@ -58,13 +59,20 @@ and write the console messages of the pages to the system log (Logcat); release 
 Text recognition (`scanner.ocr`) uses Google ML Kit with the model built into the app: the camera
 picture is analysed on the device, the picture and the recognised text are **not** sent anywhere.
 ML Kit is not open source; it is used under the
-[ML Kit Terms of Service](https://developers.google.com/ml-kit/terms). Google states that ML Kit
-may send anonymous usage and performance statistics (for example which API was used, how long it
-took, device model and Android version) to Google through Google's data transport library; the app
-cannot switch this off for the bundled model. Where that is not acceptable, set
-`scanner.ocr.enabled: false` in every profile – then no text is ever recognised (ML Kit only registers
-itself when the app starts) – or block the device's access to
-Google with your firewall/MDM.
+[ML Kit Terms of Service](https://developers.google.com/ml-kit/terms).
+
+ML Kit collects usage statistics for Google: according to
+[Google](https://developers.google.com/ml-kit/android-data-disclosure) device model, Android and app version, which
+function was used, how long it took, error codes and an identifier of the installation – no pictures and no text.
+
+- **Since 1.1.0 they do not leave the device.** ML Kit hands them to Google's `datatransport` library, and the
+  app removes the part of that library that uploads (`CctBackendFactory`) from its manifest. The library
+  then finds no way to send them and discards them; what an older version had left on the device is deleted as well.
+  The CI checks every release APK for this before it is published.
+- **Up to 1.0.1 they were sent** (to `firebaselogging.googleapis.com`) as soon as someone opened the text
+  recognition; this page said that the app cannot switch it off. If such a version has to stay on a device, set
+  `scanner.ocr.enabled: false` in every profile, then ML Kit is never started, or block the device's access to
+  Google with your firewall/MDM.
 
 NFC tags (`scanner.nfc`) are read on the device; nothing is sent.
 

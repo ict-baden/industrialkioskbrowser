@@ -226,6 +226,10 @@ jobs:
           jarsigner -verify "dist/$APP${{ steps.version.outputs.suffix }}.aab" | grep -q "jar verified" || { echo "::error::App Bundle ist nicht signiert"; exit 1; }
           rm "$RUNNER_TEMP/release.jks"
 
+      - name: Manifest der APK prüfen (keine Nutzungsstatistik an Google)
+        if: env.SIGN == 'true'
+        run: ./.github/scripts/check-manifest.sh "dist/$APP${{ steps.version.outputs.suffix }}.apk"
+
       - name: Ohne Schlüssel keine APK
         if: env.SIGN != 'true' && env.FULL == 'true' && github.event_name != 'pull_request'
         run: echo "::notice::Kein Keystore in den Secrets (ANDROID_KEYSTORE …) – gebaut und getestet, aber keine APK veröffentlicht."

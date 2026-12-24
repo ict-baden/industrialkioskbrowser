@@ -179,8 +179,8 @@ Honest list in [docs/limitations.md](docs/limitations.md). In short:
   user-installed CAs are accepted – both on purpose for intranets, see the limitations page.
 - The user interface is English and German; **Spanish, French and Chinese are machine translations** that
   still need review by native speakers.
-- **Text recognition (OCR) uses Google ML Kit, which is not open source** (ML Kit Terms of Service) and may
-  send anonymous usage statistics to Google; it can be switched off per profile – see
+- **Text recognition (OCR) uses Google ML Kit, which is not open source** (ML Kit Terms of Service). It runs on
+  the device; since 1.1.0 its usage statistics are not sent to Google either – see
   [Data and privacy](docs/data-and-privacy.md#text-recognition-ml-kit).
 - Changes that alter how an existing configuration behaves are marked **Behaviour change** in the
   [changelog](CHANGELOG.md).
