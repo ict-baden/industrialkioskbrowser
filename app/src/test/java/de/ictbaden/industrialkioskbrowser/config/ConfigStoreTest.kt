@@ -65,6 +65,35 @@ class ConfigStoreTest {
     }
 
     @Test
+    fun `a configuration of 1_0_1 gets its backup with the first start, not with the first change`() {
+        save()
+        val text = file.readText()
+        assertTrue(backup.delete()) // 1.0.1 only had config.json
+        val saved = restarted().config
+        assertEquals(text, backup.readText())
+        assertEquals("the file itself is left alone", text, file.readText())
+
+        file.writeText("")
+        val store = restarted()
+        assertEquals(ConfigStore.Recovery.BACKUP, store.recovered)
+        assertEquals(saved, store.config)
+        assertTrue(store.config.global.hideExit)
+    }
+
+    @Test
+    fun `a full storage does not keep the app from starting without a backup`() {
+        val saved = save()
+        assertTrue(backup.delete())
+        val blocked = File(context.filesDir, "config.json.bak.tmp").apply { mkdir() }
+        try {
+            assertEquals(saved, restarted().config)
+            assertFalse(backup.exists())
+        } finally {
+            blocked.delete()
+        }
+    }
+
+    @Test
     fun `without a readable file the loss is remembered until it is dealt with`() {
         save()
         file.writeText("{")

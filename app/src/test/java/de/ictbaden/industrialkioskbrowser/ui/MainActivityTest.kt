@@ -16,6 +16,7 @@ import de.ictbaden.industrialkioskbrowser.provisioning.Provisioning
 import de.ictbaden.industrialkioskbrowser.web.BrowserActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,7 @@ class MainActivityTest {
     @Before
     fun setUp() {
         ConfigStore.reset()
-        listOf("config.json", "config.json.bak").forEach { File(context.filesDir, it).delete() }
+        listOf("config.json", "config.json.bak", "config.json.broken").forEach { File(context.filesDir, it).delete() }
         context.getSharedPreferences("provisioning", Context.MODE_PRIVATE).edit().clear().commit()
         Provisioning.appFolderFile(context)!!.delete()
         Provisioning.takeArrived()
@@ -132,6 +133,40 @@ class MainActivityTest {
         assertEquals("kiosk", opened(start()))
         MainActivity.onExit()
         assertEquals("kiosk", opened(start()))
+    }
+
+    @Test
+    fun `with a damaged configuration and a full storage the app still starts`() {
+        val file = File(context.filesDir, "config.json")
+        // Neither a new config.json nor a second copy can be written.
+        val blocked = listOf("config.json.tmp", "config.json.bak.tmp").map { File(context.filesDir, it) }
+        for (recovery in ConfigStore.Recovery.entries) {
+            blocked.forEach(File::delete)
+            setUp()
+            ConfigStore.get(context).update { it.upsert(kiosk) }
+            file.writeText("") // what a power cut leaves behind
+            if (recovery == ConfigStore.Recovery.DEFAULTS) File(context.filesDir, "config.json.bak").delete()
+            assertTrue(blocked.all(File::mkdir))
+
+            // Every start is the same until there is space again.
+            repeat(2) {
+                ConfigStore.reset()
+                MainActivity.autoLaunched = false
+                val main = start()
+                assertEquals(recovery, ConfigStore.get(context).recovered)
+                assertEquals(if (recovery == ConfigStore.Recovery.BACKUP) "kiosk" else null, opened(main))
+                main.pause().resume()
+                val error = Provisioning.lastError(context)!!
+                assertEquals(error, 1, error.lines().size)
+                assertTrue(error, error.contains("Stored configuration was unreadable"))
+            }
+            blocked.forEach(File::delete)
+            start()
+            assertNull(ConfigStore.get(context).recovered)
+            ConfigStore.reset()
+            assertNull(ConfigStore.get(context).recovered)
+            assertEquals(recovery == ConfigStore.Recovery.BACKUP, ConfigStore.get(context).config.profile("kiosk")?.id == "kiosk")
+        }
     }
 
     private val kiosk = Profile(id = "kiosk", name = "Kiosk", startUrl = "https://wms.example.com/", launchOnStartup = true)

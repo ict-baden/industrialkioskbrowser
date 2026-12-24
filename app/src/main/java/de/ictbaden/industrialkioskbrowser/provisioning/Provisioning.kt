@@ -82,13 +82,16 @@ object Provisioning {
     }
 
     private fun reportRecovery(context: Context, recovered: ConfigStore.Recovery) {
-        ConfigStore.get(context).recoveryHandled()
+        // Most likely the storage is full. The app runs with what it has; the loss stays open, so this comes again.
+        runCatching { ConfigStore.get(context).recoveryHandled() }.onFailure { Log.e(TAG, "Cannot save the configuration after its loss", it) }
         val message = when (recovered) {
             ConfigStore.Recovery.BACKUP -> "Stored configuration was unreadable, its backup is used"
             ConfigStore.Recovery.DEFAULTS -> "Stored configuration was unreadable and is lost; managed configuration and configuration files were applied again"
         }
+        val error = lastError(context)
+        if (error?.contains(message) == true) return
         // An error of the sources that were just applied is the more important part.
-        prefs(context).edit { putString(KEY_LAST_ERROR, listOfNotNull(lastError(context), message).joinToString("\n")) }
+        prefs(context).edit { putString(KEY_LAST_ERROR, listOfNotNull(error, message).joinToString("\n")) }
     }
 
     fun appFolderFile(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, CONFIG_FILE_NAME) }

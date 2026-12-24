@@ -230,11 +230,12 @@ by an update.
 
 ## Damaged configuration
 
-The app keeps a second copy of its configuration (since 1.1.0). If the first one cannot be read when the
-app starts, the copy is used. If neither can be read, the managed configuration
-and the configuration files that are still on the device are applied again. Both cases are shown under
-**Settings → Last provisioning error**. A device that was set up by hand, or with a file that was deleted
-because of its plain password, has to be configured again.
+The app keeps a second copy of its configuration (since 1.1.0; after an update from an older version from
+the first start on). If the first one cannot be read when the app starts, the copy is used. If neither can be read,
+the managed configuration and the configuration files that are still on the device are applied again. Both cases are
+shown under **Settings → Last provisioning error**. A device that was set up by hand, or with a file that was deleted
+because of its plain password, then has to be configured again. While the storage is full nothing of this can be saved,
+and the app tries again with every start.
 
 ## Updates and signing
 

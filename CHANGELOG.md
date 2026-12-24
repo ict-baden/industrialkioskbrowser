@@ -103,8 +103,8 @@ behaves differently than in 1.0.1 is marked **Behaviour change** below; check th
   back with the update, unless it has been configured again since.
 - **Damaged configuration file:** when the stored configuration could not be read (an empty file, for example), the app
   started with the demo profile and no password, and the managed configuration did not come back because it counted as
-  applied. The app now keeps a second copy, and when neither can be read it applies the managed configuration and the
-  configuration files again.
+  applied. The app now keeps a second copy, from its first start after the update on, and when neither can be read it
+  applies the managed configuration and the configuration files again.
 - `scanner.data.replace`: a `with` that refers to a group that does not exist (`$2`), or ends in `$` or a backslash,
   crashed the app with every matching scan. The import refuses it; if a device has it already, the scan is discarded
   with a message (`IKB-0044`).

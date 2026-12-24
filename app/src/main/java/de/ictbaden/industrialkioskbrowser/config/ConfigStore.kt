@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * Process-wide holder of the persisted [AppConfig] (`files/config.json`).
  *
  * The file decides over the admin password and the kiosk lock, so a damaged one must not end in the open
- * demo profile: every change is also written to `config.json.bak`. When neither can be read, [recovered]
+ * demo profile: `config.json.bak` is a second copy of it. When neither can be read, [recovered]
  * tells [de.ictbaden.industrialkioskbrowser.provisioning.Provisioning] to apply its sources again.
  */
 class ConfigStore private constructor(private val file: File, private val demoName: String) {
@@ -62,11 +62,7 @@ class ConfigStore private constructor(private val file: File, private val demoNa
         ConfigJson.parse(text, stored = true)
         replace(file, text)
         // Second, so that one of the two files is complete at any time.
-        try {
-            replace(backup, text)
-        } catch (e: IOException) {
-            Log.w(TAG, "No backup of the configuration", e)
-        }
+        saveBackup { text }
         config = updated
         listeners.forEach { it(updated) }
         return updated
@@ -75,7 +71,10 @@ class ConfigStore private constructor(private val file: File, private val demoNa
     /** Replaces the configuration with [imported], keeping existing passwords the import does not set. */
     fun import(imported: AppConfig): AppConfig = update { current -> imported(imported, current) }
 
-    /** The sources were applied again; what is there now is the configuration, also for the next start. */
+    /**
+     * The sources were applied again; what is there now is the configuration, also for the next start. When it cannot be
+     * saved ([update]), [recovered] stays as it is.
+     */
     @Synchronized
     fun recoveryHandled() {
         if (!file.exists()) update { it }
@@ -83,7 +82,11 @@ class ConfigStore private constructor(private val file: File, private val demoNa
     }
 
     private fun load(): AppConfig {
-        read(file)?.let { return it }
+        read(file)?.let {
+            // Of 1.0.1 or older: a device that is set up may never change its configuration again.
+            if (!backup.exists()) saveBackup(file::readText)
+            return it
+        }
         val damaged = file.exists()
         if (damaged) {
             runCatching { Files.move(file.toPath(), broken.toPath(), StandardCopyOption.REPLACE_EXISTING) }
@@ -111,6 +114,14 @@ class ConfigStore private constructor(private val file: File, private val demoNa
         } catch (e: IOException) {
             Log.e(TAG, "${source.name} cannot be read", e)
             null
+        }
+    }
+
+    private fun saveBackup(text: () -> String) {
+        try {
+            replace(backup, text())
+        } catch (e: IOException) {
+            Log.w(TAG, "No backup of the configuration", e)
         }
     }
 
