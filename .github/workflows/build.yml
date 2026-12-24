@@ -174,9 +174,14 @@ jobs:
       - name: Scan-Skript in Chrome ausführen (Text-, Zahlen- und E-Mail-Felder mit und ohne Markierung)
         run: node tools/scan-scripts/test.mjs
 
+      - name: Skripte der Workflows prüfen (Play-Kurztexte, Testwiederholung, Manifest)
+        run: ./.github/scripts/test-scripts.sh
+
       - name: Tests, Lint und Debug-Build
-        # Debug-APK nur als Probe, dass sich die App bauen lässt (wird nicht veröffentlicht, Release-Build nur im vollen Build)
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+        # Debug-APK nur als Probe, dass sich die App bauen lässt (wird nicht veröffentlicht, Release-Build nur im vollen Build).
+        # GitHub löscht den Zwischenspeicher oben nach sieben Tagen ohne Zugriff. Lädt Robolectric dann vergeblich von Maven
+        # Central, wiederholt run-tests.sh den Lauf einmal; andere Fehler nie.
+        run: ./.github/scripts/run-tests.sh ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
 
       - name: Drittanbieter-Lizenzen prüfen (THIRD-PARTY-NOTICES.txt gegen die Bibliotheken der APK)
         run: ./.github/scripts/check-notices.sh
@@ -306,7 +311,8 @@ jobs:
       - name: Play-Versionshinweise prüfen
         if: env.SIGN == 'true' && env.PLAY == 'true' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')
         run: |
-          # Kurztexte für Play in play/whatsnew/whatsnew-<Sprache>, höchstens 500 Zeichen; vor jedem Release pflegen
+          # Kurztexte für Play in play/whatsnew/whatsnew-<Sprache>, höchstens 500 Zeichen; vor jedem Release pflegen.
+          # Auto-Release ersetzt Texte, die seit dem letzten Release niemand angefasst hat (whatsnew.sh).
           for f in play/whatsnew/whatsnew-*; do
             n=$(wc -m < "$f"); [ "$n" -le 500 ] || { echo "::error::$f hat $n Zeichen, Play erlaubt 500"; exit 1; }
           done
