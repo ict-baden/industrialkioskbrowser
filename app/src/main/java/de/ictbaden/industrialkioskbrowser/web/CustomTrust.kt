@@ -16,22 +16,50 @@ import java.util.Date
  * reports the server certificate itself, so a trusted entry must be the CA that signed it (root or
  * intermediate) or the server certificate's SHA-256 fingerprint (self-signed devices).
  *
+ * A CA vouches for the names in the certificates it signs, so those are only accepted for their own host
+ * ([CertificateHost]). A fingerprint, or the certificate itself as an entry, names exactly one server.
+ *
  * Entries: PEM text, `res:<name>` (PEM or DER resource) or `sha256:<64 hex digits>`.
  */
 class CustomTrust(val authorities: List<X509Certificate>, val pins: Set<String>) {
 
     val isEmpty: Boolean get() = authorities.isEmpty() && pins.isEmpty()
 
-    /** True when [server] is pinned, or valid at [now] and signed by one of the authorities. */
-    fun accepts(server: X509Certificate, now: Date = Date()): Boolean {
-        if (fingerprint(server) in pins) return true
-        if (!validAt(server, now)) return false
-        return authorities.any { ca ->
-            ca.subjectX500Principal == server.issuerX500Principal &&
+    enum class Verdict {
+        TRUSTED,
+
+        /** Signed by one of the authorities, but for another host. */
+        WRONG_HOST,
+        UNKNOWN,
+    }
+
+    /**
+     * What the entries say about the certificate [server] shown by [host]: trusted when it is pinned (whatever
+     * its name and dates), when it is valid at [now] and itself one of the entries, or when it is valid and
+     * signed by one of the authorities for this host.
+     */
+    fun check(server: X509Certificate, host: String?, now: Date = Date()): Verdict {
+        if (fingerprint(server) in pins) return Verdict.TRUSTED
+        if (!validAt(server, now)) return Verdict.UNKNOWN
+        if (server in authorities) return Verdict.TRUSTED
+        val signed = authorities.any { ca ->
+            mayVouch(ca) &&
+                ca.subjectX500Principal == server.issuerX500Principal &&
                 validAt(ca, now) &&
                 runCatching { server.verify(ca.publicKey) }.isSuccess
         }
+        return when {
+            !signed -> Verdict.UNKNOWN
+            host != null && CertificateHost.matches(server, host) -> Verdict.TRUSTED
+            else -> Verdict.WRONG_HOST
+        }
     }
+
+    /**
+     * The certificate of a single device in the list is no CA: its key must not vouch for other servers. Old
+     * X.509 version 1 roots have no field that says so; the administrator put them here as a CA.
+     */
+    private fun mayVouch(certificate: X509Certificate) = certificate.basicConstraints >= 0 || certificate.version < 3
 
     companion object {
         const val PIN_PREFIX = "sha256:"

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Security
+
+- **Own CA: certificates only count for their own host.** With a company CA in `global.trustedCertificates` the
+  browser accepted a certificate of that CA for every address. The WebView reports only the most serious problem of a
+  certificate – the unknown CA – and not that the host name is wrong as well. Whoever had one server certificate of the
+  company could therefore pass for any other https site in a network under their control. The app now compares the host
+  with the certificate itself. A listed certificate that is not a CA no longer vouches for others, only for itself.
+  **Behaviour change:** servers whose certificate does not contain the host name or IP address of the URL in
+  `subjectAltName` (or only in the common name) are refused with `IKB-0007`. Pinned certificates (`sha256:`) are
+  accepted as before, whatever name and dates they contain. See [Own CA certificates](docs/configuration.md#own-ca-certificates).
+
 ## [1.0.1] – 2026-11-30
 
 ### Added

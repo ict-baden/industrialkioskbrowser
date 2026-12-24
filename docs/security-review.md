@@ -92,7 +92,8 @@ reported again.
 Checked and found in order: `allowFileAccess`/`allowContentAccess` off, non-web schemes
 (`file:`, `content:`, `intent:`, `tel:`, `mailto:`, `market:`, `data:`, `blob:`) blocked for the
 main frame, mixed content blocked by default, `setSupportMultipleWindows(false)`,
-`onReceivedSslError` never calls `proceed()`, client certificates through `KeyChain`, bridge
+`onReceivedSslError` never calls `proceed()` (true for 0.7.0; since 0.8.0 it does for certificates
+trusted through `global.trustedCertificates`, and since 1.1.0 only for the host they were issued for), client certificates through `KeyChain`, bridge
 origin rules from the allow list (foreign iframes and redirect targets get no bridge), scan data
 quoted with `JSONObject.quote` (also U+2028/2029), `ConfigReceiver` checks the password before
 parsing, PBKDF2-HMAC-SHA256 with 16-byte salt, 60,000 iterations, constant-time compare,

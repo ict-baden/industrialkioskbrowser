@@ -93,11 +93,23 @@ Android 11 and later no longer let apps or users install a CA easily), put the c
 - `sha256:<fingerprint>` – the SHA-256 fingerprint of one server certificate (64 hex digits, colons
   allowed), for a self-signed device such as a printer or PLC web page.
 
-A page is shown despite an unknown CA only when that is the **only** problem with its certificate and
-the server certificate is signed directly by one of the listed CAs or is pinned. Expired or not yet
-valid certificates and certificates for another host name are always refused (`IKB-0007`). The
-WebView reports only the server certificate, not the chain: list the CA that issued it – the
-intermediate CA when there is one, not only the root.
+A certificate signed by one of the listed CAs is accepted for the hosts it was issued for: the host of
+the address must be in its `subjectAltName` – as a DNS name (`wms.example.com`, or `*.example.com` for
+one level below) or, for `https://10.0.0.5`, as an IP address. The common name (CN) alone does not
+count, as in every current browser. Expired or not yet valid certificates and certificates for another
+host are refused (`IKB-0007`). The WebView reports only the server certificate, not the chain: list the
+CA that issued it – the intermediate CA when there is one, not only the root. The CA has to be marked as
+a CA (`basicConstraints: CA:TRUE`; old X.509 version 1 roots, which have no such field, are accepted).
+
+A fingerprint (`sha256:`) stands for exactly this one certificate. It is accepted whatever host name and
+dates it contains, and stops working when the device gets a new certificate. The certificate of a device
+itself (PEM, not a CA) as an entry is accepted for this device under every name until it expires, but not
+for anything signed with it.
+
+> **Changed in 1.1.0:** up to 1.0.1 a certificate of a listed CA was accepted for **every** host name. A
+> server whose certificate does not contain the host name or IP address the start URL uses is now refused.
+> Issue a certificate with the right `subjectAltName`, use the name that is in it, or pin the server's
+> certificate with `sha256:`.
 
 ```json
 "global": {

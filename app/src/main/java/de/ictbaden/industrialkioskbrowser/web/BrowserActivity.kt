@@ -279,20 +279,20 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private fun withoutPasswords(config: AppConfig) = config.global.copy(adminPasswordHash = null, exitPasswordHash = null)
 
     /**
-     * A certificate error is overridden only when "unknown CA" is the sole problem and the server
-     * certificate is signed by a CA from `global.trustedCertificates` or pinned there. Expired
-     * certificates, wrong host names and the like are never accepted.
+     * A certificate error is overridden only when the WebView reports "unknown CA" and the server certificate
+     * is signed by a CA from `global.trustedCertificates` for this host, or pinned there. The WebView names
+     * only the most serious problem, so host name and dates are checked in [CustomTrust] as well.
      */
-    private fun trustedByConfig(error: SslError): Boolean {
+    private fun configuredTrust(error: SslError): CustomTrust.Verdict {
         val entries = config.global.trustedCertificates
-        if (entries.isEmpty() || error.primaryError != SslError.SSL_UNTRUSTED) return false
+        if (entries.isEmpty() || error.primaryError != SslError.SSL_UNTRUSTED) return CustomTrust.Verdict.UNKNOWN
         val other = listOf(SslError.SSL_NOTYETVALID, SslError.SSL_EXPIRED, SslError.SSL_IDMISMATCH, SslError.SSL_DATE_INVALID, SslError.SSL_INVALID)
-        if (other.any(error::hasError)) return false
-        val der = SslCertificate.saveState(error.certificate).getByteArray("x509-certificate") ?: return false
+        if (other.any(error::hasError)) return CustomTrust.Verdict.UNKNOWN
+        val der = SslCertificate.saveState(error.certificate).getByteArray("x509-certificate") ?: return CustomTrust.Verdict.UNKNOWN
         return runCatching {
             val server = CustomTrust.parseCertificates(der).first()
-            CustomTrust.from(entries, config.resources).accepts(server)
-        }.onFailure { Log.w(TAG, "Checking the server certificate failed", it) }.getOrDefault(false)
+            CustomTrust.from(entries, config.resources).check(server, error.url?.let(UrlPolicy::hostOf))
+        }.onFailure { Log.w(TAG, "Checking the server certificate failed", it) }.getOrDefault(CustomTrust.Verdict.UNKNOWN)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1009,7 +1009,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         }
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-            if (trustedByConfig(error)) {
+            val verdict = configuredTrust(error)
+            if (verdict == CustomTrust.Verdict.TRUSTED) {
                 Log.i(TAG, "Certificate of ${error.url} accepted by global.trustedCertificates")
                 handler.proceed()
                 return
@@ -1021,7 +1022,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
                 return
             }
             val reason = when (error.primaryError) {
-                SslError.SSL_UNTRUSTED -> R.string.error_cert_untrusted
+                SslError.SSL_UNTRUSTED ->
+                    if (verdict == CustomTrust.Verdict.WRONG_HOST) R.string.error_cert_mismatch else R.string.error_cert_untrusted
                 SslError.SSL_EXPIRED -> R.string.error_cert_expired
                 SslError.SSL_NOTYETVALID -> R.string.error_cert_not_yet_valid
                 SslError.SSL_IDMISMATCH -> R.string.error_cert_mismatch

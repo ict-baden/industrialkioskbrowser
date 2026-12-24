@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.security.cert.X509Certificate
 import java.util.Date
 
 /** Fixtures in src/test/resources/certs: a company CA, a server certificate it signed, a self-signed one. */
@@ -23,9 +24,40 @@ class CustomTrustTest {
     private val selfSigned = cert("selfsigned.pem")
     private val pin = text("selfsigned.sha256").trim()
 
+    private fun CustomTrust.accepts(server: X509Certificate, host: String = HOST, now: Date = Date()) =
+        check(server, host, now) == CustomTrust.Verdict.TRUSTED
+
     @Test
-    fun `server certificate signed by the configured CA is accepted`() {
-        assertTrue(CustomTrust.from(listOf(ca), emptyMap()).accepts(leaf))
+    fun `server certificate signed by the configured CA is accepted for its own host`() {
+        val trust = CustomTrust.from(listOf(ca), emptyMap())
+        assertTrue(trust.accepts(leaf))
+        // The certificate of one server of the company must not open every other address.
+        assertEquals(CustomTrust.Verdict.WRONG_HOST, trust.check(leaf, "bank.example.org"))
+        assertEquals(CustomTrust.Verdict.WRONG_HOST, trust.check(leaf, null))
+    }
+
+    @Test
+    fun `a fingerprint counts whatever the name and the dates, it is exactly this certificate`() {
+        val trust = CustomTrust.from(listOf("sha256:${CustomTrust.fingerprint(leaf)}"), emptyMap())
+        assertTrue(trust.accepts(leaf, "10.0.0.5", Date(leaf.notAfter.time + 86_400_000L)))
+    }
+
+    @Test
+    fun `the certificate of a device as an entry is trusted itself, but is no CA`() {
+        val device = cert("no-ca.pem")
+        val trust = CustomTrust.from(listOf(text("no-ca.pem")), emptyMap())
+        assertTrue(trust.accepts(device, "10.0.0.5"))
+        assertFalse(trust.accepts(device, "10.0.0.5", Date(device.notAfter.time + 86_400_000L)))
+        // Signed with the key of the device: a valid signature, but the device is no CA.
+        assertEquals(CustomTrust.Verdict.UNKNOWN, trust.check(cert("signed-by-no-ca.pem"), "bank.example"))
+    }
+
+    @Test
+    fun `an old root without a CA field still vouches for its servers`() {
+        assertEquals(1, cert("ca-v1.pem").version)
+        val trust = CustomTrust.from(listOf(text("ca-v1.pem")), emptyMap())
+        assertTrue(trust.accepts(cert("leaf-v1.pem"), "old.example"))
+        assertEquals(CustomTrust.Verdict.WRONG_HOST, trust.check(cert("leaf-v1.pem"), "bank.example"))
     }
 
     @Test
@@ -40,7 +72,7 @@ class CustomTrustTest {
     @Test
     fun `expired server certificate is refused even with the right CA`() {
         val farFuture = Date(leaf.notAfter.time + 86_400_000L)
-        assertFalse(CustomTrust.from(listOf(ca), emptyMap()).accepts(leaf, farFuture))
+        assertFalse(CustomTrust.from(listOf(ca), emptyMap()).accepts(leaf, now = farFuture))
     }
 
     @Test
@@ -81,5 +113,10 @@ class CustomTrustTest {
     fun `pem written by the import parses again`() {
         val again = CustomTrust.parseCertificates(CustomTrust.toPem(leaf).toByteArray()).single()
         assertEquals(leaf, again)
+    }
+
+    private companion object {
+        /** The name in `leaf.pem`. */
+        const val HOST = "intranet.example"
     }
 }
