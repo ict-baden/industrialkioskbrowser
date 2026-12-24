@@ -1,13 +1,24 @@
 version: 2
+# Label „kein-release“: Ein gemergter Pull Request ginge sonst als neue Version an alle Geräte aus Google Play
+# (auto-release.yml). Updates sammeln sich auf main und kommen mit dem nächsten Release.
 updates:
   - package-ecosystem: gradle
     directory: "/"
     schedule:
       interval: weekly
+    labels: [dependencies, kein-release]
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      # Bewusst 1.5.x: Ab 1.6 zieht camera-camera2 Dagger nach. Anheben nur mit Test der Kamera an echten Geräten.
+      - dependency-name: "androidx.camera:*"
+        versions: ["[1.6,)"]
+      # Ab 3.2 bringt zxing-cpp selbst CameraX 1.6 mit (und damit Dagger und atomicfu), aus demselben Grund gesperrt
+      - dependency-name: "io.github.zxing-cpp:android"
+        versions: ["[3.2,)"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
+    labels: [dependencies, kein-release]

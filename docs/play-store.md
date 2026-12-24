@@ -9,6 +9,7 @@ How Industrial Kiosk Browser gets into Google Play, and what to answer in the Pl
 - [App signing](#app-signing)
 - [Play Console answers](#play-console-answers)
 - [Publishing a version](#publishing-a-version)
+  - [Automatic release](#automatic-release)
   - [Automatic upload](#automatic-upload)
 
 ## What is in the repo
@@ -125,18 +126,19 @@ carry the same signature, so devices can switch between the sources.
 The CI uploads to Google Play by itself once the secret `PLAY_SERVICE_ACCOUNT_JSON` exists
 (see [Automatic upload](#automatic-upload)):
 
-| Push | Google Play |
+| What happens | Google Play |
 |---|---|
-| to `main` | *Internal testing*, rolled out to the internal testers at once |
-| tag `vX.Y.Z` | *Production*, full rollout once Google has reviewed it (usually within days) |
-| tag with a hyphen (`vX.Y.Z-rc1`) | *Internal testing* |
+| **A pull request is merged into `main`** | ***Production*** – the merge sets the tag by itself, see [Automatic release](#automatic-release) |
+| Tag `vX.Y.Z` | *Production*, full rollout once Google has reviewed it (usually within days) |
+| Tag with a hyphen (`vX.Y.Z-rc1`) | *Internal testing* |
+| Direct push to `main` | Nothing, it is only built and tested. With `[voll]` in the message of the last commit: *Internal testing* |
+| Every night if `main` has changed, or *Actions → Build → Run workflow* on `main` | *Internal testing*, rolled out to the internal testers at once |
 
-Every push to `main` therefore reaches the internal testers; the production devices only get a tagged version.
-
-1. Update `CHANGELOG.md` and the short Play release notes in `play/whatsnew/whatsnew-de-DE` and
-   `whatsnew-en-US` (at most 500 characters each; the CI fails on longer ones).
-2. Push the tag `vX.Y.Z` – only with the explicit go of the release owner, it reaches
-   every device with the app from Google Play.
+1. Update the section *Unreleased* in `CHANGELOG.md` and the short Play release notes in
+   `play/whatsnew/whatsnew-de-DE` and `whatsnew-en-US` (at most 500 characters each; the CI fails on longer ones).
+2. Merge the pull request, or start *Auto-Release* by hand – only with the explicit go of the release owner, it
+   reaches every device with the app from Google Play, without stages. A version cannot be taken back, only be
+   replaced by a newer one.
 3. The CI builds and signs APK and App Bundle, attaches both to the GitHub release and uploads the
    bundle to *Production*. Google reviews it; the review status is under *Publishing overview*.
 
@@ -154,6 +156,25 @@ stack traces without uploading anything else. The same mapping is in the GitHub 
 The `versionCode` is the CI run number plus 100 (the run number started again at 1 once; the
 offset keeps it above every earlier build), so every build is higher than the one before. Play
 refuses an App Bundle whose `versionCode` was uploaded already – use a new tag, not a re-run.
+
+### Automatic release
+
+[`auto-release.yml`](../.github/workflows/auto-release.yml) makes a version out of **every merged pull request**: it takes
+`versionName` from `app/build.gradle.kts`, gives the section *Unreleased* of the changelog this version and the date, sets
+the tag `vX.Y.Z`, starts the full build for it and raises `versionName` on `main` to the next patch version.
+
+- **No release:** put `[kein Release]` into the title of the pull request or give it the label `kein-release`, both
+  *before* merging. Direct pushes to `main` never release, nor do changes only to documentation (`*.md`, `docs/`, `LICENSE`)
+  or only below `.github/`. What has been merged that way goes out with the next release.
+- **Dependabot** sets the label itself (`.github/dependabot.yml`), so library updates wait for the next release.
+- **Larger step** (1.0.x to 1.1.0): raise `versionName` by hand before merging; the workflow only counts the last number up.
+- **By hand:** *Actions → Auto-Release → Run workflow*, or `gh workflow run auto-release.yml --ref main`. This releases
+  the current state of `main`, for example after direct pushes.
+- **Play release notes** that nobody has changed since the last version are replaced by "Bug fixes and
+  improvements." (`.github/scripts/whatsnew.sh`), so that Play does not show old news with a new version.
+
+A tag pushed by hand works as well; the changelog then needs the section `[X.Y.Z]` already, and the release notes for Play
+are taken as they are.
 
 ### Automatic upload
 

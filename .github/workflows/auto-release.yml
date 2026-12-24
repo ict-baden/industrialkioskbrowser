@@ -4,8 +4,9 @@
 # Datum -> annotierter Tag vX.Y.Z -> build.yml läuft für den Tag (voller Build: signieren, GitHub-Release, Google Play
 # Produktion) -> versionName auf main steigt auf die nächste Patch-Version.
 #
-# Kein Release gibt es für direkte Pushs auf main, für reine Doku (paths-ignore wie in build.yml) und für Pull Requests
-# mit „[kein Release]“ im Titel oder dem Label „kein-release“.
+# Kein Release gibt es für direkte Pushs auf main, für reine Doku (paths-ignore wie in build.yml), für Änderungen nur unter
+# .github/ (Workflows, Dependabot) und für Pull Requests mit „[kein Release]“ im Titel oder dem Label „kein-release“.
+# Beschrieben in docs/play-store.md („Automatic release“) und CONTRIBUTING.md.
 # Von Hand: Actions -> Auto-Release -> Run workflow. Das veröffentlicht den aktuellen Stand von main.
 # Größerer Versionssprung: versionName vor dem Merge von Hand anheben; der Automatismus zählt nur die letzte Stelle hoch.
 name: Auto-Release
@@ -13,7 +14,7 @@ name: Auto-Release
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/**']
   workflow_dispatch:
 
 permissions:
