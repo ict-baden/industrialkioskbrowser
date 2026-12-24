@@ -322,7 +322,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         // Also when the time ran out before this session, e.g. on the profile list: the data of the last user is still there.
         val afterIdle = (savedInstanceState == null && intent.getBooleanExtra(EXTRA_IDLE_RESET, false)) ||
             idlePolicy.isOver(SystemClock.elapsedRealtime(), IdleClock.lastUse)
-        if (afterIdle) IdleClock.clear()
+        when {
+            afterIdle -> IdleClock.clear()
+            // Opened from the profile list shortly before the time is over: no countdown for whoever has just tapped it.
+            savedInstanceState == null && IdleClock.lastUse != null -> IdleClock.touch()
+        }
         // This intent starts the session again after a new configuration, and that must not sign anybody out.
         intent.removeExtra(EXTRA_IDLE_RESET)
 

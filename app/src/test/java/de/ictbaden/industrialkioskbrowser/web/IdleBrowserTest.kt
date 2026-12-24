@@ -282,6 +282,22 @@ class IdleBrowserTest {
     }
 
     @Test
+    fun `whoever opens a session in time has all of it`() {
+        configure()
+        val first = open()
+        first.get().onUserInteraction()
+        first.pause().stop().destroy() // back to the profile list
+        idle(minutes = 9, seconds = 50)
+        val browser = open()
+        assertNull(notice())
+        idle(minutes = 9, seconds = 29)
+        assertNull(notice())
+        idle(seconds = 1, ms = 100)
+        assertNotNull(notice())
+        assertFalse(browser.get().isFinishing)
+    }
+
+    @Test
     fun `a session Android brings back knows how long nobody was there`() {
         configure(IdleSettings(minutes = 10, clearData = true))
         val first = open()
