@@ -87,9 +87,14 @@ class AdminActivity : AppCompatActivity() {
             .onFailure { toast(withCode(getString(R.string.export_failed, it.message.orEmpty()), ErrorCodes.EXPORT_FAILED)) }
     }
 
-    /** Configuration QR code read with the camera on devices without a scan engine. */
+    /**
+     * Configuration QR code read with the camera on devices without a scan engine. Not through [scanner]: when the
+     * device was turned under the camera, this screen is a new one that knows of no import dialog.
+     */
     private val cameraScan = registerForActivityResult(CameraScanActivity.Contract()) { scan ->
-        scan?.let(scanner::deliver)
+        scan ?: return@registerForActivityResult
+        barcodeImportDialog?.dismiss()
+        confirmImport(scan.data)
     }
 
     private val pickLogo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

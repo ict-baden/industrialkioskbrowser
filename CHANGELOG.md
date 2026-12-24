@@ -98,6 +98,7 @@
   page, because the WebView reports `xn--mller-kva.example`. Both forms work now.
 - **Certificate errors of embedded resources:** one on another port or scheme of the page's host replaced the whole page.
   It is now skipped like one from another host. *Try again* loads the page, not the resource that failed.
+- **The camera import of a configuration was lost when the device was turned** while the camera was open.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
   `{`, `}`, `[` or `]`.
 - NFC: a tag read while the scanner is off no longer beeps and vibrates as if it had been entered.
