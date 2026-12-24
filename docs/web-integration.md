@@ -78,6 +78,9 @@ They apply to the current page:
 
 - `scanner` combines `Enable`/`Resume`, `Disable`/`Suspend`, `AutoTab`, `AutoEnter`,
   `AutoTabAndEnter`, `AutoEnterAndTab`, `NoAuto` (comma-separated).
+- With the scanner off, new scans are ignored. Scans read on the page before that still wait in the
+  [queue](#scan-queue) are kept until the scanner is on again or the next page comes, at most
+  `scanner.queue.timeoutMs` (since 1.1.0; before, they were typed into the page).
 - `ScannerNavigate`: relative targets (`/item?code=%s`) are resolved against the current page; the allow list applies. `%s` is URL-encoded for URLs and inserted as a JavaScript string
   (including quotes) for `javascript:`. The scan is then not typed into a field.
 - `name="…"` works the same as `http-equiv="…"`.
@@ -101,6 +104,7 @@ await IndustrialKioskBrowser.scanner.disable();       // scanner off until the n
 await IndustrialKioskBrowser.scanner.enable();
 const { name, enabled, pending, ready } = await IndustrialKioskBrowser.scanner.status();
 // pending: scans waiting in the queue, ready: a new scan would be delivered right away
+// (false while the scanner is off; scans already waiting then stay in the queue)
 await IndustrialKioskBrowser.scanner.busy();          // hold scans back while the page works …
 await IndustrialKioskBrowser.scanner.ready();         // … and let them through again
 

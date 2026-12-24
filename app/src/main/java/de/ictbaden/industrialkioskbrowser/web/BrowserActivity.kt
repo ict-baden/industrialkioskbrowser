@@ -597,8 +597,10 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         webView.loadUrl(profile.startUrl)
     }
 
+    /** Switches the scanner and holds back what still waits: nothing is typed into a page that does not want scans. */
     private fun updateScannerState() {
         scanner.enabled = scannerWanted
+        scanQueue.held = !scannerWanted
         scanButton.alpha = if (scannerWanted) 1f else 0.4f
     }
 
@@ -990,10 +992,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
                 return
             }
             pagePolicy = PagePolicy.NONE
+            pageGeneration++
+            // First, so that scans the page before had switched off are not let through to it.
+            scanQueue.pageStarted()
             scannerWanted = profile.scanner.enabled
             updateScannerState()
-            pageGeneration++
-            scanQueue.pageStarted()
             watchDocument(pageGeneration, url)
             keyboard.onPageStarted()
             progress.isVisible = true

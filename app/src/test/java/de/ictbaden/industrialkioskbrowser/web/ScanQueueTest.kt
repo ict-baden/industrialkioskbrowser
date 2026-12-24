@@ -114,6 +114,50 @@ class ScanQueueTest {
     }
 
     @Test
+    fun `scans wait while the scanner is off and go to the page once it is on again`() {
+        val h = Harness()
+        h.queue.pageStarted()
+        h.queue.offer("A")
+        h.queue.held = true
+        h.queue.pageLoaded(acceptsScans = true)
+        h.advance(1_000)
+        assertEquals(emptyList<String>(), h.delivered)
+        assertFalse(h.queue.isReady)
+        assertEquals(1, h.queue.pending)
+        h.queue.held = false
+        assertEquals(listOf("A"), h.delivered)
+    }
+
+    @Test
+    fun `a scan that found no field waits too when the page switches the scanner off meanwhile`() {
+        val h = Harness()
+        h.loadedPage()
+        h.queue.offer("A")
+        h.queue.held = true
+        h.queue.delivered(Outcome.NO_FIELD)
+        h.advance(1_000)
+        assertEquals(listOf("A"), h.delivered)
+        h.queue.held = false
+        assertEquals(listOf("A", "A"), h.delivered)
+    }
+
+    @Test
+    fun `scans held back by a scanner that stays off time out one after the other`() {
+        val h = Harness()
+        h.loadedPage()
+        h.queue.held = true
+        h.queue.offer("A")
+        h.queue.offer("B")
+        h.advance(4_999)
+        assertEquals(emptyList<Pair<List<String>, DropReason>>(), h.dropped)
+        h.advance(1)
+        assertEquals(listOf(listOf("A") to DropReason.TIMEOUT), h.dropped)
+        h.advance(5_000)
+        assertEquals(listOf(listOf("A") to DropReason.TIMEOUT, listOf("B") to DropReason.TIMEOUT), h.dropped)
+        assertEquals(emptyList<String>(), h.delivered)
+    }
+
+    @Test
     fun `without a navigation the page is ready again after the grace time`() {
         val h = Harness()
         h.loadedPage()

@@ -13,6 +13,7 @@ import de.ictbaden.industrialkioskbrowser.config.ScanQueueSettings
  * - a delivered scan sent terminator keys ([Outcome.SUBMITTED]): until the navigation they start has
  *   loaded, or for [ScanQueueSettings.navigationGraceMs] if none starts (single-page apps),
  * - the page reported itself busy ([busy] until [ready], at most a safety limit),
+ * - the scanner is switched off on this page ([held]),
  * - a scan is being delivered.
  *
  * A scan that finds no text field ([Outcome.NO_FIELD]) or the field still holding the previous scan
@@ -76,6 +77,17 @@ class ScanQueue<T>(
     private var busyUntil = 0L
     private var retryAt = 0L
     private var closed = false
+
+    /**
+     * The scanner is off (meta tag, `scanner.disable()`, menu): scans read before wait until it is on again or the
+     * next page comes. Not dropped at once, because pages also switch it off for a moment while they save.
+     */
+    var held = false
+        set(value) {
+            if (field == value) return
+            field = value
+            pump()
+        }
 
     /** Last progress: a delivery, a dropped head, or the first scan of an idle queue arriving. */
     private var progressAt = 0L
@@ -232,9 +244,9 @@ class ScanQueue<T>(
         changed()
     }
 
-    /** Next time the page may become ready, `null` when it is ready; [Long.MAX_VALUE] while loading. */
+    /** Next time the page may become ready, `null` when it is ready; [Long.MAX_VALUE] while loading or [held]. */
     private fun blockedUntil(now: Long): Long? {
-        if (loading) return Long.MAX_VALUE
+        if (loading || held) return Long.MAX_VALUE
         return listOf(navigationUntil, settleUntil, graceUntil, busyUntil).filter { it > now }.maxOrNull()
     }
 

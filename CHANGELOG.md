@@ -64,6 +64,8 @@
   JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
 - **Scans in number and email fields** were appended to the content even when all of it was selected (`12345` became
   `1234567890`), and the next scan then waited until it was discarded. They replace it now, as in text fields.
+- **Scans that were still waiting were typed into pages with the scanner switched off** (meta tag, `scanner.disable()`).
+  They now wait until it is on again or the next page comes, at most `scanner.queue.timeoutMs` (`IKB-0041`).
 - **Honeywell: rules by barcode type** (`scanner.data.rules[].symbologies`) never matched, and "EAN-13 only" discarded
   every scan. The type is now read from the identifiers of the Honeywell service. **Behaviour change:** rules that had no
   effect on these devices so far apply now. Written from the Honeywell documentation, not yet tested on a device. The

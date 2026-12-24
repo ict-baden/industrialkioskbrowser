@@ -13,6 +13,7 @@ import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.Replacement
 import de.ictbaden.industrialkioskbrowser.config.ScanDataSettings
 import de.ictbaden.industrialkioskbrowser.scanner.ScanResult
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -118,6 +119,37 @@ class ScanQueueBrowserTest {
     }
 
     @Test
+    fun `a waiting scan is not typed into a page that switches the scanner off`() {
+        val activity = openDemo().get()
+        activity.onScan(scan("4711"))
+        pageLoaded(metaTags = """[["scanner","Disable"]]""")
+        assertFalse(activity.scannerEnabled)
+        idle(1_000)
+        assertFalse(lastScript().contains("4711"))
+        assertEquals(1, activity.scansPending)
+
+        // scanner.enable() of the page, or the menu.
+        activity.setScannerEnabledByPage(true)
+        assertTrue(lastScript().contains("\"data\":\"4711\""))
+        assertEquals(0, activity.scansPending)
+    }
+
+    @Test
+    fun `a scan held back goes to the next page and not to the one that is just left`() {
+        val activity = openDemo().get()
+        activity.onScan(scan("4711"))
+        pageLoaded(metaTags = """[["scanner","Disable"]]""")
+        idle(1_000)
+        shadowOf(webView).webViewClient.onPageStarted(webView, AppConfig.DEMO_URL, null)
+        assertTrue(activity.scannerEnabled)
+        assertFalse(lastScript().contains("4711"))
+        assertEquals(1, activity.scansPending)
+        pageLoaded()
+        idle(200)
+        assertTrue(lastScript().contains("\"data\":\"4711\""))
+    }
+
+    @Test
     fun `scans still waiting when the session closes are reported`() {
         val browser = openDemo()
         val activity = browser.get()
@@ -180,12 +212,12 @@ class ScanQueueBrowserTest {
     }
 
     /** onPageStarted, onPageFinished and the answer of the meta-tag script, as a WebView would send them. */
-    private fun pageLoaded() {
+    private fun pageLoaded(metaTags: String = "[]") {
         val client = shadowOf(webView).webViewClient
         client.onPageStarted(webView, AppConfig.DEMO_URL, null)
         client.onPageFinished(webView, AppConfig.DEMO_URL)
         assertTrue(lastScript().contains("scannernavigate"))
-        answer("\"[]\"")
+        answer(JSONObject.quote(metaTags))
     }
 
     private fun lastScript(): String = shadowOf(webView).lastEvaluatedJavascript ?: ""
