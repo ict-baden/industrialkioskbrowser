@@ -45,9 +45,7 @@ class ScannerManager(
             if (running) scanner.setEnabled(value)
         }
 
-    private val deliverIfEnabled: (ScanResult) -> Unit = { scan ->
-        if (enabled) onScan(scan) else Log.i(TAG, "Scan ignored, scanner disabled")
-    }
+    private val deliverIfEnabled: (ScanResult) -> Unit = { scan -> deliver(scan) }
 
     fun start() {
         if (running) return
@@ -68,8 +66,18 @@ class ScannerManager(
         if (running && enabled) scanner.softTrigger(start)
     }
 
-    /** A scan from the camera screen. It returns while this screen is paused, so `running` is not checked. */
-    fun deliver(scan: ScanResult) = deliverIfEnabled(scan)
+    /**
+     * A scan from the camera screen or an NFC tag; `false` when it is ignored because the scanner is off. The camera
+     * returns while this screen is paused, so `running` is not checked.
+     */
+    fun deliver(scan: ScanResult): Boolean {
+        if (!enabled) {
+            Log.i(TAG, "Scan ignored, scanner disabled")
+            return false
+        }
+        onScan(scan)
+        return true
+    }
 
     /** Picks the scanner again when the detection changed since it was created; `true` if it changed. */
     private fun reevaluate(): Boolean {

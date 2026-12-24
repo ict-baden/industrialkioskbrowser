@@ -70,6 +70,7 @@
   generic broadcast understands AIM identifiers (`]E0`, `]C1`) as well.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
   `{`, `}`, `[` or `]`.
+- NFC: a tag read while the scanner is off no longer beeps and vibrates as if it had been entered.
 
 ## [1.0.1] – 2026-11-30
 

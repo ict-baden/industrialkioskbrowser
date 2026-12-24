@@ -20,12 +20,13 @@ import de.ictbaden.industrialkioskbrowser.config.NfcSettings
 /**
  * Reads NFC tags while the browser is in front (`scanner.nfc`, issue #50), with reader mode: no
  * other app gets the tag meanwhile, and Android plays no sound of its own. The text goes to
- * [onScan] like a barcode, with symbology and source `nfc`; [onEmpty] is called for a tag without
- * the data [NfcSettings.read] asks for.
+ * [onScan] like a barcode, with symbology and source `nfc`; it returns whether the tag was taken, only
+ * then the device beeps and vibrates. [onEmpty] is called for a tag without the data [NfcSettings.read]
+ * asks for.
  */
 class NfcReader(
     private val activity: Activity,
-    private val onScan: (ScanResult) -> Unit,
+    private val onScan: (ScanResult) -> Boolean,
     private val onEmpty: () -> Unit,
 ) {
     private val adapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(activity)
@@ -77,8 +78,8 @@ class NfcReader(
                 onEmpty()
                 return@runOnUiThread
             }
-            feedback()
-            onScan(ScanResult(text, Symbologies.NFC, SOURCE))
+            // With the scanner off the tag is ignored: a beep would tell the worker that it was entered.
+            if (onScan(ScanResult(text, Symbologies.NFC, SOURCE))) feedback()
         }
     }
 
