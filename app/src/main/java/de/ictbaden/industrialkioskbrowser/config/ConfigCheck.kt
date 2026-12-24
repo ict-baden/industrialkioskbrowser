@@ -132,7 +132,8 @@ internal object ConfigCheck {
         entries.forEachIndexed { i, entry -> if (entry.isNotBlank() && !isReadable(entry)) report.add("$path[$i]", "cannot be read as a host, it allows nothing") }
     }
 
-    private fun isReadable(entry: String): Boolean {
+    /** Whether [UrlPolicy] gets a host out of an allow list entry that a page can have. */
+    fun isReadable(entry: String): Boolean {
         val rule = UrlPolicy.parseEntry(entry) ?: return false
         if (rule.scheme != null && rule.scheme != "http" && rule.scheme != "https") return false
         // "a.example, b.example" as one entry, or a placeholder in the middle of a name.

@@ -184,6 +184,8 @@
     <string name="mc_profile_name_description">Name des verwalteten Profils (nur zusammen mit der Start-URL).</string>
     <string name="mc_start_url_title">Start-URL</string>
     <string name="mc_start_url_description">Legt ein verwaltetes Profil an, das beim App-Start geöffnet wird.</string>
+    <string name="mc_allow_list_title">Erlaubte Hosts</string>
+    <string name="mc_allow_list_description">Hosts, die das verwaltete Profil öffnen darf, durch Kommas getrennt, z. B. wms.example.com, sso.example.com. Leer: jeder Host. Nur zusammen mit der Start-URL.</string>
     <string name="mc_kiosk_mode_title">Kiosk-Modus</string>
     <string name="mc_kiosk_mode_description">Symbolleiste und Systemleisten ausblenden, Beenden ausblenden.</string>
     <string name="mc_admin_password_title">Admin-Passwort</string>

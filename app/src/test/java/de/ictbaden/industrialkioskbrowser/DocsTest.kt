@@ -25,6 +25,15 @@ class DocsTest {
         }
     }
 
+    @Test
+    fun `every key of the managed configuration is documented`() {
+        val schema = File("src/main/res/xml/app_restrictions.xml").readText()
+        val keys = Regex("android:key=\"([^\"]+)\"").findAll(schema).map { it.groupValues[1] }.toList()
+        assertTrue("no keys found", keys.size >= 6)
+        val table = File(root, "docs/deployment.md").readLines().filter { it.startsWith("| `") }
+        for (key in keys) assertTrue("docs/deployment.md: $key", table.any { it.startsWith("| `$key` |") })
+    }
+
     /** What the documents said up to 1.0.1; [NetworkManifestTest] checks that it no longer applies. */
     @Test
     fun `no document says that ML Kit sends usage statistics`() {

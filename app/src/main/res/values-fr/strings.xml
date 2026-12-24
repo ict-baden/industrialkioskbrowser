@@ -186,6 +186,8 @@
     <string name="mc_profile_name_description">Nom du profil géré (uniquement avec l\'URL de départ).</string>
     <string name="mc_start_url_title">URL de départ</string>
     <string name="mc_start_url_description">Crée un profil géré qui s\'ouvre au démarrage de l\'appli.</string>
+    <string name="mc_allow_list_title">Hôtes autorisés</string>
+    <string name="mc_allow_list_description">Hôtes que le profil géré peut ouvrir, séparés par des virgules, p. ex. wms.example.com, sso.example.com. Vide : tous les hôtes. Uniquement avec l\'URL de départ.</string>
     <string name="mc_kiosk_mode_title">Mode kiosque</string>
     <string name="mc_kiosk_mode_description">Masquer la barre d\'outils et les barres système, masquer Quitter.</string>
     <string name="mc_admin_password_title">Mot de passe administrateur</string>

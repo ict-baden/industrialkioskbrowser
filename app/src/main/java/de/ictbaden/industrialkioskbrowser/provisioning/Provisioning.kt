@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import de.ictbaden.industrialkioskbrowser.BuildConfig
+import de.ictbaden.industrialkioskbrowser.config.ConfigCheck
 import de.ictbaden.industrialkioskbrowser.config.ConfigException
 import de.ictbaden.industrialkioskbrowser.config.ConfigJson
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
@@ -50,8 +51,13 @@ object Provisioning {
     /** A file that is no JSON and was written to this recently may not be complete yet. */
     private const val UNFINISHED_MS = 30_000L
 
+    /** Longer than any host name that somebody mistyped. */
+    private const val MAX_SHOWN_ENTRY = 60
+
     /** Keys of `res/xml/app_restrictions.xml`, and the marker Android sets while the EMM has not sent any yet. */
-    private val MANAGED_KEYS = setOf("config_json", "start_url", "profile_name", "kiosk_mode", "admin_password", UserManager.KEY_RESTRICTIONS_PENDING)
+    @VisibleForTesting
+    internal val MANAGED_KEYS =
+        setOf("config_json", "start_url", "allow_list", "profile_name", "kiosk_mode", "admin_password", UserManager.KEY_RESTRICTIONS_PENDING)
 
     /** [versionCode] is only passed by tests. */
     fun applyAll(context: Context, versionCode: Int = BuildConfig.VERSION_CODE) {
@@ -164,7 +170,7 @@ object Provisioning {
         val fingerprint = fingerprint(restrictions)
         if (!isDue(context, KEY_MANAGED, fingerprint, versionCode)) return
         var incomplete = restrictions.keySet().any { it !in MANAGED_KEYS }
-        runSource(context, "Managed Configuration") {
+        val error = runSource(context, "Managed Configuration") {
             val store = ConfigStore.get(context)
             val configJson = restrictions.getString("config_json")?.trim()
             val startUrl = restrictions.getString("start_url")?.trim()
@@ -186,17 +192,35 @@ object Provisioning {
                         id = MANAGED_PROFILE_ID,
                         name = restrictions.getString("profile_name")?.trim()?.ifEmpty { null } ?: "Managed",
                         startUrl = startUrl,
+                        allowList = managedAllowList(restrictions),
                         launchOnStartup = true,
                         kiosk = KioskSettings(hideToolbar = kiosk, immersive = kiosk),
                     )
                     store.update { config -> config.upsert(profile).copy(global = config.global.copy(hideExit = kiosk)) }
+                    // Those of a config_json that was there before.
+                    reportWarnings(context, "Managed Configuration", emptyList())
                 }
             }
             restrictions.getString("admin_password")?.takeIf { it.isNotEmpty() }?.let { password ->
                 store.update { it.copy(global = it.global.copy(adminPasswordHash = PasswordHasher.hash(password))) }
             }
         }
-        remember(context, KEY_MANAGED, fingerprint, if (incomplete) versionCode else null)
+        remember(context, KEY_MANAGED, fingerprint, if (incomplete || error != null) versionCode else null)
+    }
+
+    /**
+     * `allow_list` of the simple mode: hosts separated by commas or line breaks, written like the entries of
+     * `allowList`. An empty list opens the browser for every host, so whatever cannot be read is an error and
+     * the profile stays as it was.
+     */
+    private fun managedAllowList(restrictions: Bundle): List<String> {
+        @Suppress("DEPRECATION")
+        val value = restrictions.get("allow_list") ?: return emptyList()
+        if (value !is String) throw ConfigException("allow_list must be a text with hosts separated by commas")
+        val entries = value.split(',', '\n', '\r').map(String::trim).filter(String::isNotEmpty)
+        entries.firstOrNull { !ConfigCheck.isReadable(it) }?.let { throw ConfigException("allow_list: cannot read \"${it.take(MAX_SHOWN_ENTRY)}\"") }
+        if (entries.isEmpty() && value.isNotBlank()) throw ConfigException("allow_list has no host in it")
+        return entries
     }
 
     /**

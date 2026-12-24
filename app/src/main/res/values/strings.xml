@@ -200,6 +200,8 @@
     <string name="mc_profile_name_description">Name of the managed profile (only together with the start URL).</string>
     <string name="mc_start_url_title">Start URL</string>
     <string name="mc_start_url_description">Creates a managed profile that opens when the app starts.</string>
+    <string name="mc_allow_list_title">Allowed hosts</string>
+    <string name="mc_allow_list_description">Hosts the managed profile may open, separated by commas, e.g. wms.example.com, sso.example.com. Empty: every host. Only together with the start URL.</string>
     <string name="mc_kiosk_mode_title">Kiosk mode</string>
     <string name="mc_kiosk_mode_description">Hide toolbar and system bars, hide exit.</string>
     <string name="mc_admin_password_title">Admin password</string>

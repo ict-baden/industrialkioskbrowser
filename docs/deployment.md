@@ -35,14 +35,19 @@ The app ships a schema that every EMM with Android Enterprise support shows:
 |---|---|---|
 | `config_json` | String | **Complete configuration** (contents of a JSON file from `examples/`). Takes precedence. |
 | `start_url` | String | Simple mode: creates a profile "managed" that opens on start |
+| `allow_list` | String | Hosts that profile may open, separated by commas or line breaks, e.g. `wms.example.com, sso.example.com`; written like the entries of [`allowList`](configuration.md#allowlist-entries). Only together with `start_url` (since 1.1.0). **Without it every host is allowed.** |
 | `profile_name` | String | Name of that profile |
-| `kiosk_mode` | Bool | Toolbar and system bars hidden, exit hidden |
+| `kiosk_mode` | Bool | Toolbar and system bars hidden, exit hidden. It does not limit where links lead – set `allow_list` as well |
 | `admin_password` | String | Sets the admin password |
 
 The values are applied when the app starts, whenever you return to the profile list and,
 while a profile is open, as soon as the MDM changes them. An open profile whose settings changed
-starts again with the new configuration. Errors (e.g. invalid JSON) are shown in the app under
-**Settings → Last provisioning error**.
+starts again with the new configuration. Errors (e.g. invalid JSON, or an entry of `allow_list` that
+cannot be read) are shown in the app under **Settings → Last provisioning error**; the configuration
+from before then stays in force.
+
+The console of the EMM only shows a new key such as `allow_list` once it knows the version of the app
+that brought it. A device that still runs an older version ignores the key.
 
 ## SOTI MobiControl
 

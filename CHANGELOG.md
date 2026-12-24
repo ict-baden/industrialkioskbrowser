@@ -57,6 +57,10 @@
 - **Five times back opens the menu**, within three seconds and on every page. In a kiosk without toolbar the menu, and
   with it the settings, was out of reach when the web app handled "back" itself. **Behaviour change:** this also works
   with a `keyboard.backKey` of your own; settings and exit still ask for their passwords.
+- **Managed configuration: `allow_list`** limits the profile of the simple mode (`start_url`, `kiosk_mode`) to the
+  hosts you name, separated by commas. So far that took the complete JSON configuration, and in a kiosk set up with the
+  simple fields every link led to every host. Without the new key nothing changes. See
+  [Deployment](docs/deployment.md#managed-configuration-all-emms).
 - **Messages for file fields:** tapping `<input type="file">` did nothing when `allowFileUpload` is off or the device has
   no app to choose files. It now shows `IKB-0015` or `IKB-0016`.
 - **Proof of origin for the SBOM and the checksums** of a release, as there was for the APK and the App Bundle

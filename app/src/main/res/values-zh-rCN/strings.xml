@@ -182,6 +182,8 @@
     <string name="mc_profile_name_description">受管理配置文件的名称（仅与起始网址一起使用）。</string>
     <string name="mc_start_url_title">起始网址</string>
     <string name="mc_start_url_description">创建一个在应用启动时打开的受管理配置文件。</string>
+    <string name="mc_allow_list_title">允许的主机</string>
+    <string name="mc_allow_list_description">受管理配置文件可以打开的主机，用逗号分隔，例如 wms.example.com, sso.example.com。留空表示允许所有主机。仅与起始网址一起使用。</string>
     <string name="mc_kiosk_mode_title">信息亭模式</string>
     <string name="mc_kiosk_mode_description">隐藏工具栏和系统栏，隐藏退出。</string>
     <string name="mc_admin_password_title">管理员密码</string>

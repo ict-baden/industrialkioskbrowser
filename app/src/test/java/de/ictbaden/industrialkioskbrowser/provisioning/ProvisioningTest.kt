@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.RestrictionsManager
 import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
@@ -11,6 +12,7 @@ import de.ictbaden.industrialkioskbrowser.config.ConfigJson
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GlobalSettings
 import de.ictbaden.industrialkioskbrowser.config.PasswordHasher
+import de.ictbaden.industrialkioskbrowser.web.UrlPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -339,6 +341,17 @@ class ProvisioningTest {
     }
 
     @Test
+    fun `a refused allow_list is tried again by a newer version`() {
+        manageSimple { putString("allow_list", "wms.example.com:80a") }
+        Provisioning.applyAll(context, versionCode = 1)
+        context.getSharedPreferences("provisioning", Context.MODE_PRIVATE).edit().remove("last_error").commit()
+        Provisioning.applyAll(context, versionCode = 1)
+        assertNull(Provisioning.lastError(context))
+        Provisioning.applyAll(context, versionCode = 2)
+        assertTrue(Provisioning.lastError(context)!!.contains("allow_list"))
+    }
+
+    @Test
     fun `a file that stayed on the device is not refused after an update`() {
         // Contains only the hash, so it could not prove anything now that the password is set.
         write("""{"global":{"adminPasswordHash":"${PasswordHasher.hash("first")}"},"profiles":[{"startUrl":"$URL","futureField":1}]}""", enterpriseFile)
@@ -349,8 +362,81 @@ class ProvisioningTest {
         assertFalse(AdminGate.isLocked(context, AdminGate.Source.FILE))
     }
 
+    @Test
+    fun `the simple mode limits the managed profile to allow_list`() {
+        manageSimple { putString("allow_list", " wms.example.com, sso.example.com:8443\nhttps://help.example.org\r\n,") }
+        Provisioning.applyAll(context)
+        assertNull(Provisioning.lastError(context))
+        val profile = store.config.profile(Provisioning.MANAGED_PROFILE_ID)!!
+        assertEquals(listOf("wms.example.com", "sso.example.com:8443", "https://help.example.org"), profile.allowList)
+        assertTrue(UrlPolicy.isAllowed("https://sso.example.com:8443/login", profile))
+        assertFalse(UrlPolicy.isAllowed("https://evil.example/", profile))
+        assertTrue(store.config.global.hideExit)
+    }
+
+    @Test
+    fun `the simple mode without allow_list stays as it was`() {
+        for (empty in listOf(null, "", "  ")) {
+            manageSimple { empty?.let { putString("allow_list", it) } }
+            Provisioning.applyAll(context)
+            assertNull(Provisioning.lastError(context))
+            assertEquals(emptyList<String>(), store.config.profile(Provisioning.MANAGED_PROFILE_ID)!!.allowList)
+        }
+    }
+
+    @Test
+    fun `an allow_list that cannot be read never opens the browser for every host`() {
+        manageSimple { putString("allow_list", "wms.example.com") }
+        Provisioning.applyAll(context)
+        for (broken in listOf("wms.example.com, sso.example.com:80a", "wms.example.com; sso.example.com", "ftp://wms.example.com", ", ,", arrayOf("wms.example.com"))) {
+            manageSimple { if (broken is String) putString("allow_list", broken) else putStringArray("allow_list", arrayOf("wms.example.com")) }
+            Provisioning.applyAll(context)
+            val error = Provisioning.lastError(context)
+            assertTrue("$broken: $error", error.orEmpty().contains("allow_list"))
+            assertEquals(listOf("wms.example.com"), store.config.profile(Provisioning.MANAGED_PROFILE_ID)!!.allowList)
+        }
+        manageSimple { putString("allow_list", "wms.example.com, sso.example.com:80a") }
+        Provisioning.applyAll(context)
+        assertTrue(Provisioning.lastError(context)!!.endsWith("allow_list: cannot read \"sso.example.com:80a\""))
+    }
+
+    @Test
+    fun `config_json keeps its priority over allow_list, its notes go with it`() {
+        manageSimple {
+            putString("allow_list", "wms.example.com")
+            putString("config_json", """{"profiles":[{"id":"wms","startUrl":"$URL","futureField":1}]}""")
+        }
+        Provisioning.applyAll(context)
+        assertEquals("wms", store.config.profiles.single().id)
+        assertEquals(emptyList<String>(), store.config.profiles.single().allowList)
+        assertNotNull(Provisioning.lastWarnings(context))
+
+        manageSimple { putString("allow_list", "wms.example.com") }
+        Provisioning.applyAll(context)
+        assertEquals(listOf("wms.example.com"), store.config.profile(Provisioning.MANAGED_PROFILE_ID)!!.allowList)
+        assertNull(Provisioning.lastWarnings(context))
+    }
+
+    /** A key missing in one of them would count as unknown, and every update of the app would apply the configuration again. */
+    @Test
+    fun `the app knows the keys of its schema`() {
+        val schema = File("src/main/res/xml/app_restrictions.xml").readText()
+        val keys = Regex("android:key=\"([^\"]+)\"").findAll(schema).map { it.groupValues[1] }.toSet()
+        assertEquals(keys, Provisioning.MANAGED_KEYS - UserManager.KEY_RESTRICTIONS_PENDING)
+    }
+
     private fun manage(configJson: String) = shadowOf(context.getSystemService(RestrictionsManager::class.java))
         .setApplicationRestrictions(Bundle().apply { putString("config_json", configJson) })
+
+    /** What an EMM sends when only the simple fields are filled in. */
+    private fun manageSimple(more: Bundle.() -> Unit) = shadowOf(context.getSystemService(RestrictionsManager::class.java))
+        .setApplicationRestrictions(
+            Bundle().apply {
+                putString("start_url", URL)
+                putBoolean("kiosk_mode", true)
+                more()
+            },
+        )
 
     private fun rename(name: String) = store.update { config -> config.copy(profiles = config.profiles.map { it.copy(name = name) }) }
 

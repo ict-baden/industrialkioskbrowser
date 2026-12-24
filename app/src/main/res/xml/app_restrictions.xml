@@ -16,6 +16,11 @@
         android:title="@string/mc_start_url_title"
         android:description="@string/mc_start_url_description" />
     <restriction
+        android:key="allow_list"
+        android:restrictionType="string"
+        android:title="@string/mc_allow_list_title"
+        android:description="@string/mc_allow_list_description" />
+    <restriction
         android:key="kiosk_mode"
         android:defaultValue="false"
         android:restrictionType="bool"

@@ -186,6 +186,8 @@
     <string name="mc_profile_name_description">Nombre del perfil gestionado (solo junto con la URL de inicio).</string>
     <string name="mc_start_url_title">URL de inicio</string>
     <string name="mc_start_url_description">Crea un perfil gestionado que se abre al iniciar la app.</string>
+    <string name="mc_allow_list_title">Hosts permitidos</string>
+    <string name="mc_allow_list_description">Hosts que puede abrir el perfil gestionado, separados por comas, p. ej. wms.example.com, sso.example.com. Vacío: todos los hosts. Solo junto con la URL de inicio.</string>
     <string name="mc_kiosk_mode_title">Modo quiosco</string>
     <string name="mc_kiosk_mode_description">Ocultar la barra de herramientas y las barras del sistema, ocultar salir.</string>
     <string name="mc_admin_password_title">Contraseña de administrador</string>
