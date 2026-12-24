@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [1.1.0] – 2026-12-24
+
 Version 1.1.0: a reset for devices several people share, error pages that reload by themselves and an allow list for the
 simple mode of the managed configuration, along with many fixes. The update keeps the configuration of the device. What
 behaves differently than in 1.0.1 is marked **Behaviour change** below; check these four first:
