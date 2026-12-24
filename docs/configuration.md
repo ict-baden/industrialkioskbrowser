@@ -205,7 +205,7 @@ the [JavaScript API](web-integration.md#javascript-api). Domains with umlauts ca
 | `soft` | `system` (Android keyboard) or `none` (never shown) |
 | `showOnFocus` | Default `true`. `false`: the keyboard does not appear when tapping a field, only via the keyboard button in the toolbar or the hotkey |
 | `showOnPageLoad` | Show the keyboard after every page load |
-| `backKey` | Macro for the back key; `{BACK}` = go back or open the menu |
+| `backKey` | Macro for the back key; `{BACK}` = go back or open the menu. Five times back within three seconds always opens the menu, whatever is set here (since 1.1.0) |
 | `remap` | Hardware key (`key`: Android name without `KEYCODE_`, e.g. `F1`, `BUTTON_L1`, `ENTER`, or a number) → macro. `system` passes the key through, empty swallows it. |
 | `hotkeys` | Action → key. Actions: `toggleKeyboard`, `menu`, `home`, `reload`, `back`, `forward`, `scan` |
 | `longPressDigitsAsF` | Long press on 1–9/0 sends F1–F10 |
@@ -262,7 +262,7 @@ An injection that fails is reported in the browser console and does not stop the
 
 | Field | Default | Meaning |
 |---|---|---|
-| `hideToolbar` | `false` | Hide the toolbar (menu then via the back key or the hotkey) |
+| `hideToolbar` | `false` | Hide the toolbar. The menu then opens with the back key when there is no page to go back to, with the `menu` hotkey, or with five times back within three seconds – also on pages that handle "back" themselves (since 1.1.0) |
 | `immersive` | `false` | Hide status and navigation bars |
 | `keepScreenOn` | `true` | Keep the display on |
 | `orientation` | `auto` | `auto`, `portrait`, `landscape` |

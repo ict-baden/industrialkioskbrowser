@@ -60,6 +60,8 @@
     <string name="download_unsupported">Este tipo de descarga no es compatible</string>
     <string name="download_not_allowed">Descarga no permitida: %1$s</string>
     <string name="download_started">Descarga iniciada: %1$s</string>
+    <string name="file_upload_disabled">La subida de archivos está desactivada</string>
+    <string name="file_chooser_missing">No hay ninguna aplicación para elegir archivos</string>
 
     <string name="error_host_title">Servidor no encontrado</string>
     <string name="error_host_message">No se pudo resolver la dirección. Compruebe la conexión wifi.</string>

@@ -49,6 +49,11 @@
 - **New settings from an unchanged configuration:** when the app did not understand all of a managed configuration or
   configuration file, the next version applies it again. This works from 1.1.0 on, not for the update from 1.0.x. See
   [After an update of the app](docs/deployment.md#after-an-update-of-the-app).
+- **Five times back opens the menu**, within three seconds and on every page. In a kiosk without toolbar the menu, and
+  with it the settings, was out of reach when the web app handled "back" itself. **Behaviour change:** this also works
+  with a `keyboard.backKey` of your own; settings and exit still ask for their passwords.
+- **Messages for file fields:** tapping `<input type="file">` did nothing when `allowFileUpload` is off or the device has
+  no app to choose files. It now shows `IKB-0015` or `IKB-0016`.
 
 ### Changed
 

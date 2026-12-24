@@ -8,7 +8,8 @@ object BackNavigation {
 
     /**
      * Steps (negative) from [current] back to the nearest useful entry of [urls], or `null` when
-     * there is none – then the back key opens the menu, so a kiosk without toolbar is never stuck.
+     * there is none – then the back key opens the menu. A page that keeps adding entries always has one;
+     * [BackPressCounter] is the way out of it.
      */
     fun stepsBack(urls: List<String?>, current: Int, failedUrl: String?): Int? {
         val here = urls.getOrNull(current)

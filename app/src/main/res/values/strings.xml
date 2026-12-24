@@ -69,6 +69,8 @@
     <string name="download_unsupported">This download type is not supported</string>
     <string name="download_not_allowed">Download not allowed: %1$s</string>
     <string name="download_started">Download started: %1$s</string>
+    <string name="file_upload_disabled">File upload is disabled</string>
+    <string name="file_chooser_missing">No app available to choose files</string>
 
     <!-- Error pages -->
     <string name="error_host_title">Server not found</string>

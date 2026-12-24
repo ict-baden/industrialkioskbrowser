@@ -58,6 +58,8 @@
     <string name="download_unsupported">不支持此类下载</string>
     <string name="download_not_allowed">不允许下载：%1$s</string>
     <string name="download_started">已开始下载：%1$s</string>
+    <string name="file_upload_disabled">文件上传已停用</string>
+    <string name="file_chooser_missing">没有可用于选择文件的应用</string>
 
     <string name="error_host_title">找不到服务器</string>
     <string name="error_host_message">无法解析该地址。请检查 Wi-Fi 连接。</string>

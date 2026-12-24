@@ -17,6 +17,8 @@ object ErrorCodes {
     const val DOWNLOADS_DISABLED = "IKB-0012"
     const val DOWNLOAD_UNSUPPORTED = "IKB-0013"
     const val DOWNLOAD_NOT_ALLOWED = "IKB-0014"
+    const val FILE_UPLOAD_DISABLED = "IKB-0015"
+    const val FILE_CHOOSER_MISSING = "IKB-0016"
     const val PROFILE_NOT_FOUND = "IKB-0020"
     const val CAMERA_PERMISSION_DENIED = "IKB-0030"
     const val CAMERA_UNAVAILABLE = "IKB-0031"

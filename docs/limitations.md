@@ -73,6 +73,8 @@ These are deliberate, because many warehouse and production web apps run in an i
 - Lock task (real kiosk) needs a device owner, i.e. an EMM in *dedicated device* mode. Without it
   `hideExit` only hides the exit; the Android home and recents buttons still work.
 - Pages that open new windows (`target="_blank"`, `window.open`) stay in the same view.
+- **Pages that handle "back" themselves** can add a history entry with every press, so the back key alone
+  never reaches the menu. Five times back within three seconds opens it on every page.
 - **Android 12 and later show "Viewing full screen" once** when a profile with `kiosk.immersive`
   goes full screen for the first time on a device. The hint is Android's, lies above the page and
   stays until someone taps *Got it*; the back key does not close it. On a newly provisioned device

@@ -152,6 +152,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
     /** The data of the session before is being deleted; the start page follows by itself. */
     private var clearing = false
+    private val backPresses = BackPressCounter(BACK_PRESSES_FOR_MENU, BACK_PRESSES_WINDOW_MS, SystemClock::uptimeMillis)
 
     /** The error page on screen says "no connection" (not a certificate or HTTP error): worth another try when the network returns. */
     private var failedByNetwork = false
@@ -356,7 +357,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         setupToolbar()
         configureWebView()
         onBackPressedDispatcher.addCallback(this) {
-            if (!keyboard.onBack()) perform(BrowserAction.BACK)
+            when {
+                // Before the page and before the macro of keyboard.backKey: both could keep the menu out of reach.
+                backPresses.pressed() -> showMenu()
+                !keyboard.onBack() -> perform(BrowserAction.BACK)
+            }
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
@@ -1156,7 +1161,10 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             filePathCallback: ValueCallback<Array<Uri>>,
             fileChooserParams: FileChooserParams,
         ): Boolean {
-            if (!profile.allowFileUpload) return false
+            if (!profile.allowFileUpload) {
+                toast(withCode(getString(R.string.file_upload_disabled), ErrorCodes.FILE_UPLOAD_DISABLED))
+                return false
+            }
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = filePathCallback
             return try {
@@ -1164,6 +1172,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
                 true
             } catch (_: ActivityNotFoundException) {
                 fileChooserCallback = null
+                toast(withCode(getString(R.string.file_chooser_missing), ErrorCodes.FILE_CHOOSER_MISSING))
                 false
             }
         }
@@ -1193,6 +1202,10 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         private const val TAG = "BrowserActivity"
         private const val FILE_CHECK_INTERVAL_MS = 5_000L
         private const val STATE_FAILED_URL = "failed_url"
+
+        /** "Back" this often within this time opens the menu, whatever the page does with it. */
+        private const val BACK_PRESSES_FOR_MENU = 5
+        private const val BACK_PRESSES_WINDOW_MS = 3_000L
         private const val NETWORK_RETRY_DELAY_MS = 1_500L
         private const val KEY_DELAY_MS = 50L
         private const val DOCUMENT_POLL_MS = 100L

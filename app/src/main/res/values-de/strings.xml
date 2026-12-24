@@ -59,6 +59,8 @@
     <string name="download_unsupported">Diese Art von Download wird nicht unterstützt</string>
     <string name="download_not_allowed">Download nicht erlaubt: %1$s</string>
     <string name="download_started">Download gestartet: %1$s</string>
+    <string name="file_upload_disabled">Datei-Upload ist deaktiviert</string>
+    <string name="file_chooser_missing">Keine App zum Auswählen von Dateien vorhanden</string>
 
     <string name="error_host_title">Server nicht gefunden</string>
     <string name="error_host_message">Die Adresse konnte nicht aufgelöst werden. Prüfen Sie die WLAN-Verbindung.</string>
