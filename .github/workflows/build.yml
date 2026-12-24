@@ -171,6 +171,9 @@ jobs:
       - name: Injektionsskript ausführen (eine fehlerhafte Injektion hält die anderen nicht auf)
         run: node tools/injections/test.mjs
 
+      - name: Scan-Skript in Chrome ausführen (Text-, Zahlen- und E-Mail-Felder mit und ohne Markierung)
+        run: node tools/scan-scripts/test.mjs
+
       - name: Tests, Lint und Debug-Build
         # Debug-APK nur als Probe, dass sich die App bauen lässt (wird nicht veröffentlicht, Release-Build nur im vollen Build)
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain

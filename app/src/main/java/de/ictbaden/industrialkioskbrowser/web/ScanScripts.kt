@@ -4,7 +4,6 @@ import de.ictbaden.industrialkioskbrowser.scanner.ScanResult
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.net.URI
 import java.net.URLEncoder
 
 /** JavaScript snippets evaluated in the page and helpers for their results. */
@@ -54,6 +53,11 @@ object ScanScripts {
      *   emptied it after the terminator yet – the next delivery returns `"pending"` before doing
      *   anything, also before the event. A field whose whole text is selected counts as free (the scan
      *   replaces it). A new page starts without a mark.
+     *
+     * Number and email fields do not tell their selection (`selectionStart` is `null`): there the scan
+     * replaces the content when all of it is selected and is appended otherwise. Not with
+     * `execCommand('insertText')`: like a keyboard it leaves out what a number field does not take, so the
+     * label `LOC-12` would become the quantity -12. Set as the value, such a scan empties the field.
      */
     fun deliver(scan: ScanResult, injectIntoFocusedField: Boolean, dispatch: Boolean = true, markInsert: Boolean = false): String =
         """(function (scan, inject, dispatch, mark) {
@@ -72,13 +76,18 @@ object ScanScripts {
   function isTextField(el) {
     return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && textTypes.test(el.getAttribute('type') || '')));
   }
+  // For fields without selectionStart. A number field shows 12.5 as 12,5 in German, the length is the same.
+  function allSelected(el) {
+    var text = String(el.ownerDocument.defaultView.getSelection());
+    return text !== '' && (text === el.value || (el.type === 'number' && text.length === el.value.length));
+  }
   var result = (function () {
   var last = window.$LAST_INSERT;
   if (last) {
     var cur = focused();
     if (cur === last.el && isTextField(cur) && last.text && cur.value.slice(-last.text.length) === last.text) {
       var whole = false;
-      try { whole = cur.selectionStart === 0 && cur.selectionEnd === cur.value.length; } catch (e) {}
+      try { whole = cur.selectionStart === null ? allSelected(cur) : cur.selectionStart === 0 && cur.selectionEnd === cur.value.length; } catch (e) {}
       if (!whole) return 'pending';
     }
     window.$LAST_INSERT = null;
@@ -98,7 +107,7 @@ object ScanScripts {
     var start = null, end = null;
     try { start = el.selectionStart; end = el.selectionEnd; } catch (e) {}
     var value = el.value;
-    var next = start === null ? value + scan.data : value.slice(0, start) + scan.data + value.slice(end);
+    var next = start === null ? (allSelected(el) ? '' : value) + scan.data : value.slice(0, start) + scan.data + value.slice(end);
     setter.call(el, next);
     if (start !== null) { try { el.setSelectionRange(start + scan.data.length, start + scan.data.length); } catch (e) {} }
     el.dispatchEvent(new view.Event('input', { bubbles: true }));
@@ -153,8 +162,31 @@ object ScanScripts {
     fun navigationTarget(template: String, data: String, currentUrl: String?): Target {
         val filled = applyTemplate(template.trim(), data)
         if (filled.startsWith("javascript:", ignoreCase = true)) return Target.Script(filled.substringAfter(':'))
-        return Target.Address(runCatching { URI(currentUrl).resolve(filled).toString() }.getOrDefault(filled))
+        return Target.Address(resolve(filled, currentUrl))
     }
+
+    /**
+     * [target] as a link on the page [currentUrl]. Not with `java.net.URI`: it refuses characters Chromium leaves
+     * in an address (`|`, `^`, `{`, `[`), so a filter in the query of the current page (`?f=a|b`) was enough to
+     * break every relative target. The WebView resolves `../` itself.
+     */
+    private fun resolve(target: String, currentUrl: String?): String {
+        if (SCHEME.containsMatchIn(target)) return target
+        val page = PAGE.find(currentUrl.orEmpty()) ?: return target
+        val (origin, path, query) = page.destructured
+        return when {
+            target.startsWith("//") -> origin.substringBefore("//") + target
+            target.startsWith("/") -> origin + target
+            target.startsWith("?") -> origin + path + target
+            target.startsWith("#") -> origin + path + query + target
+            else -> origin + path.substringBeforeLast('/', "") + "/" + target
+        }
+    }
+
+    private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+    /** Origin, path and query of an address; the fragment is left out. */
+    private val PAGE = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*)([^?#]*)(\\?[^#]*)?")
 
     /** Decodes the value `evaluateJavascript` reports for a script that returns a string. */
     fun decodeStringResult(result: String?): String? {

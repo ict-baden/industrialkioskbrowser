@@ -62,6 +62,10 @@
   with a message (`IKB-0044`).
 - **One failing injection stopped all others** of the page, for example a regular expression with `(?i)`, which
   JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
+- **Scans in number and email fields** were appended to the content even when all of it was selected (`12345` became
+  `1234567890`), and the next scan then waited until it was discarded. They replace it now, as in text fields.
+- `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
+  `{`, `}`, `[` or `]`.
 
 ## [1.0.1] – 2026-11-30
 

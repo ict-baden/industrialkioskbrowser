@@ -74,6 +74,34 @@ class ScanScriptsTest {
     }
 
     @Test
+    fun `a relative target does not depend on the characters of the current address`() {
+        // Chromium leaves | ^ { } [ ] in an address, java.net.URI refuses them.
+        fun target(template: String, current: String?) =
+            (ScanScripts.navigationTarget(template, "4711", current) as ScanScripts.Target.Address).url
+        for (query in listOf("?f=a|b", "?f={1}", "?f=^x", "?f=[1]#a|b", "#/list|1", "")) {
+            assertEquals("https://wms.example.com/item?code=4711", target("/item?code=%s", "https://wms.example.com/app/list$query"))
+            assertEquals("https://wms.example.com/app/item?code=4711", target("item?code=%s", "https://wms.example.com/app/list$query"))
+            assertEquals("https://wms.example.com/app/list?code=4711", target("?code=%s", "https://wms.example.com/app/list$query"))
+        }
+        assertEquals("https://wms.example.com:8443/a|b/x/4711", target("x/%s", "https://wms.example.com:8443/a|b/list"))
+        assertEquals("https://wms.example.com/app?f=1#/item/4711", target("#/item/%s", "https://wms.example.com/app?f=1#/list"))
+        assertEquals("https://wms.example.com/item/4711", target("item/%s", "https://wms.example.com"))
+        assertEquals("https://cdn.example.com/4711", target("//cdn.example.com/%s", "https://wms.example.com/app"))
+        assertEquals("http://other.example.org/a|b/4711", target("http://other.example.org/a|b/%s", "https://wms.example.com/app?f=a|b"))
+        // Nothing to resolve against: the allow list refuses it, as before.
+        assertEquals("/item?code=4711", target("/item?code=%s", null))
+        assertEquals("/item?code=4711", target("/item?code=%s", "about:blank"))
+    }
+
+    @Test
+    fun `selected text in fields without a selection range is replaced`() {
+        // What the script does in a page is checked in Chrome: tools/scan-scripts/test.mjs.
+        val script = ScanScripts.deliver(ScanResult("A", null, "test", 1), injectIntoFocusedField = true, markInsert = true)
+        assertTrue(script.contains("start === null ? (allSelected(el) ? '' : value) + scan.data"))
+        assertTrue(script.contains("cur.selectionStart === null ? allSelected(cur)"))
+    }
+
+    @Test
     fun `a retry only inserts, without dispatching the scan event again`() {
         val first = ScanScripts.deliver(ScanResult("A", null, "test", 1), injectIntoFocusedField = true)
         val retry = ScanScripts.deliver(ScanResult("A", null, "test", 1), injectIntoFocusedField = true, dispatch = false)

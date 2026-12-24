@@ -31,7 +31,10 @@ While the page is loading, is sending a form or reports itself busy, the scan fi
 2. The cancelable event `industrialkioskbrowser:scan` is dispatched on `window`.
 3. Unless a listener calls `preventDefault()`, the text is written into the focused input
    field (also inside shadow DOM and same-origin iframes). `input` and `change` events are
-   fired – React, Vue & co. pick up the value.
+   fired – React, Vue & co. pick up the value. Selected text is replaced, otherwise the scan goes to
+   the cursor; in `type="number"` and `type="email"`, where a page cannot see the selection, it replaces
+   the content when all of it is selected and is appended otherwise. A code that is no number leaves a
+   number field empty.
 4. Then the terminator keys follow (`scanner.terminator`, default: Enter) as real key
    presses – so forms are submitted just like with a keyboard wedge.
 
