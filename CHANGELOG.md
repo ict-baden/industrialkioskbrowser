@@ -139,6 +139,7 @@
 - [Data and privacy](docs/data-and-privacy.md#what-is-stored-on-the-device): downloads are in the shared storage, where
   other apps with the storage permission can read them up to Android 10; the counters for wrong passwords were missing.
 - [Limitations](docs/limitations.md#test-scope): what was tested on devices and what was not, brought up to date.
+- Pictures of the menu, the error page and the profile settings show the current app.
 
 ## [1.0.1] – 2026-11-30
 

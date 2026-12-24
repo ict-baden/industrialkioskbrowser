@@ -2,24 +2,34 @@ package de.ictbaden.industrialkioskbrowser.screenshots
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.view.children
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.admin.AdminActivity
+import de.ictbaden.industrialkioskbrowser.admin.ProfileSettingsActivity
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
 import de.ictbaden.industrialkioskbrowser.config.Branding
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GlobalSettings
+import de.ictbaden.industrialkioskbrowser.config.IdleSettings
 import de.ictbaden.industrialkioskbrowser.config.KioskSettings
 import de.ictbaden.industrialkioskbrowser.config.Profile
 import de.ictbaden.industrialkioskbrowser.config.Resource
@@ -91,9 +101,24 @@ class DocScreenshots {
     @Test
     fun profileEditor() {
         seed(sampleConfig())
-        ActivityScenario.launch(AdminActivity::class.java).use { scenario ->
-            scenario.onActivity { it.editProfile(sampleConfig().profiles.first()) }
-            capture("profile-editor")
+        profileSettings("picking").use { capture("profile-editor") }
+    }
+
+    /** Further down the same screen: kiosk and `idle`. */
+    @Test
+    fun profileIdle() {
+        seed(sampleConfig())
+        profileSettings("picking").use { scenario ->
+            shadowOf(Looper.getMainLooper()).idle()
+            scenario.onActivity { activity ->
+                val views = views(activity.window.decorView).toList()
+                val scroll = views.filterIsInstance<NestedScrollView>().single()
+                val title = views.first { it is TextView && it.text.toString() == context.getString(R.string.section_kiosk) }
+                val place = Rect().also { title.getDrawingRect(it) }
+                scroll.offsetDescendantRectToMyCoords(title, place)
+                scroll.scrollTo(0, place.top)
+            }
+            capture("profile-idle")
         }
     }
 
@@ -121,6 +146,8 @@ class DocScreenshots {
     @Test
     fun browserMenu() {
         seed(sampleConfig())
+        // "Recognise text" needs a camera. Only here: without DataWedge the camera would also be named as the scanner.
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
         browser(AppConfig.DEMO_PROFILE_ID).use { scenario ->
             scenario.onActivity { it.showMenu() }
             capture("browser-menu-frame")
@@ -130,6 +157,13 @@ class DocScreenshots {
     private fun browser(profileId: String) = ActivityScenario.launch<BrowserActivity>(
         Intent(context, BrowserActivity::class.java).putExtra(BrowserActivity.EXTRA_PROFILE_ID, profileId),
     )
+
+    private fun profileSettings(profileId: String) = ActivityScenario.launch<ProfileSettingsActivity>(
+        Intent(context, ProfileSettingsActivity::class.java).putExtra("profile", profileId),
+    )
+
+    private fun views(view: View): Sequence<View> =
+        sequenceOf(view) + if (view is ViewGroup) view.children.flatMap(::views) else emptySequence()
 
     private fun seed(config: AppConfig) {
         ConfigStore.get(context).import(config)
@@ -158,6 +192,7 @@ class DocScreenshots {
                 color = "#00796B",
                 allowList = listOf("example.com"),
                 kiosk = KioskSettings(hideToolbar = true, immersive = true),
+                idle = IdleSettings(minutes = 10, clearData = true),
             ),
             Profile(
                 id = "shipping",

@@ -1,9 +1,14 @@
 // Renders the staged web pages like the app's WebView: 360x704 dp at xxhdpi (1080x2112 px).
 // Usage: npx -y -p playwright@1.55.0 node tools/screenshots/render_web.mjs build/docs-web
 // (first run: npx -y playwright@1.55.0 install chromium)
-import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+
+// `npx -p` only puts its folder on the PATH, but an ES module looks for packages next to itself.
+const installed = (process.env.PATH ?? '').split(path.delimiter)
+  .map((bin) => path.join(bin, '..', 'playwright', 'index.mjs')).find((file) => existsSync(file));
+const { chromium } = await import(installed ? pathToFileURL(installed).href : 'playwright');
 
 const dir = path.resolve(process.argv[2] ?? 'build/docs-web');
 const browser = await chromium.launch();

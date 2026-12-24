@@ -123,7 +123,7 @@ the web app.
 <table>
   <tr>
     <td align="center"><img src="docs/images/screen-color-picker.png" width="210" alt="Color picker"><br><sub>Pick the brand color in the app</sub></td>
-    <td align="center"><img src="docs/images/screen-profile-editor.png" width="210" alt="Edit profile"><br><sub>Profile with its own color</sub></td>
+    <td align="center"><img src="docs/images/screen-profile-editor.png" width="210" alt="Profile settings"><br><sub>Profile with its own color</sub></td>
     <td align="center"><img src="docs/images/screen-error.png" width="210" alt="Error page"><br><sub>Clear error pages in the brand color</sub></td>
   </tr>
 </table>

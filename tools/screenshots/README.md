@@ -19,8 +19,12 @@ emulator:
    python tools/screenshots/compose.py . build/docs-web
    ```
 
-Requirements: JDK 17–21, Python 3 with Pillow, Node.js (for Playwright), Roboto
-(available on Windows, otherwise set `FONTS_DIR`).
+Requirements: JDK 17–21, Python 3 with Pillow, Node.js (for Playwright; once
+`npx -y playwright@1.55.0 install chromium`), Roboto in Regular, Medium, Bold and Black
+(`C:/Windows/Fonts` if it is installed there, otherwise set `FONTS_DIR` to a folder with the `.ttf` files).
+
+The start screen shows the version of the app: set `versionName` first. Images on which nothing has changed can
+stay as they are in Git, other versions of Pillow and Chromium only write them a little differently.
 
 The QR login images (`screen-qr-login-*.png`) use a staged sign-in page with `examples/qr-login/qr-login.js`: the
 render scans a test code and types its PIN (482913).

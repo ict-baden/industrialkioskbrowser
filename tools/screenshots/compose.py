@@ -65,8 +65,21 @@ def luminance(rgb):
     return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
 
 
+def calm_bottom(screen):
+    """The last row is continued below the navigation bar. If it cuts through a list entry, end the list above that entry."""
+    w, h = screen.size
+    for y in range(h - 1, h - 130, -1):
+        row = screen.crop((0, y, w, y + 1))
+        if row.getcolors(2):  # page and card, no text, icon or divider
+            screen = screen.copy()
+            screen.paste(row.resize((w, h - y)), (0, y))
+            break
+    return screen
+
+
 def with_system_bars(screen):
     """Adds a status bar (continuing the top row's colors) and a gesture navigation bar."""
+    screen = calm_bottom(screen)
     w, h = screen.size
     top = screen.crop((0, 0, w, 1)).resize((w, STATUS_H))
     bottom = screen.crop((0, h - 1, w, h)).resize((w, NAV_H))
@@ -147,6 +160,7 @@ screens = {
     "qr-login-filled": with_web(load(raw / "browser-wms-frame.png"), load(web / "qr-login-filled.png"), top),
     "settings": load(raw / "settings.png"),
     "profile-editor": load(raw / "profile-editor.png"),
+    "profile-idle": load(raw / "profile-idle.png"),
     "color-picker": load(raw / "color-picker.png"),
 }
 devices = {}

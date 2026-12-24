@@ -293,6 +293,8 @@ before after a change of shift. Off by default. Also in *Settings → profile �
 | `warnSeconds` | `15` | Before that a notice counts down this many seconds (0–120, `0` = no notice; at most half of `minutes`). The button, "back", any key, a tap next to the notice or a scan keep the session |
 | `clearData` | `false` | The new session starts without cookies, cache and web storage, i.e. signed out. All profiles share this data. An old Android System WebView keeps some of it: [Limitations](limitations.md#security-trade-offs-for-intranets) |
 
+<p><img src="images/screen-profile-idle.png" width="260" alt="Profile settings with the sections Kiosk and Inactivity"></p>
+
 The new session starts like one after a new configuration: the history ("back"), the session storage and open
 dialogs are gone, `clearCacheOnStart` and `clearCookiesOnStart` apply as whenever the profile opens. **With `clearData`
 off the user stays signed in** as long as the web app keeps its session in a cookie – then only the page is reset.
