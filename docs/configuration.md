@@ -63,9 +63,17 @@ checked against the app by the automated tests.
 }
 ```
 
-Unknown fields are ignored; invalid values produce a clear error message (import dialog
+Invalid values are refused with a message that names the field (import dialog
 or **Settings → Last provisioning error**). Every source replaces the whole profile list;
 passwords that are not set keep their current value.
+
+**Notes (since 1.1.0).** What the app does not understand is still ignored, but no longer silently:
+unknown fields (`profiles[0].allowlist: unknown field, it is ignored – did you mean allowList?`),
+unknown values the default stands in for (`"terminator": "tab-enter"`), switches that are neither
+`true` nor `false`, allow list entries that cannot be read, unknown key names and sounds. The import
+dialog lists them before you confirm, later they are under **Settings → Configuration → Notes on the
+last configuration**, and `INSTALL_CONFIG` appends them to its result text. They name the place, never
+the value. Keys that start with `_` (comments) and `$schema` are skipped.
 
 ## `global`
 
@@ -129,7 +137,7 @@ for anything signed with it.
 | `name` | `startUrl` | Display name |
 | `startUrl` | – | **Required**, `http://` or `https://` |
 | `color` | brand color | Color of the profile card and toolbar, `#RRGGBB` |
-| `allowList` | `[]` | Allowed hosts including subdomains (`example.com` also allows `a.example.com`). **Empty = every host allowed** – set an allow list on kiosk devices. The host of the start URL is always allowed. Applies to main-frame navigations and to downloads. |
+| `allowList` | `[]` | Allowed hosts including subdomains (`example.com` also allows `a.example.com`). **Empty = every host allowed** – set an allow list on kiosk devices. The host of the start URL is always allowed. Applies to main-frame navigations and to downloads. One text with commas (`"example.com, sso.example.org"`) is read as well since 1.1.0 (before, it was ignored and every host was allowed; a device that has applied such a configuration needs it again); a value of another type is refused. Without a list, only pages of the start URL's host (and its subdomains) may use the camera. |
 | `launchOnStartup` | `false` | Open this profile directly when the app starts |
 | `userAgent` | default | Custom user agent; `{default}` is replaced by the default user agent |
 | `clearCacheOnStart`, `clearCookiesOnStart` | `false` | Clear when the profile opens (e.g. a fresh SAP session) |
@@ -225,7 +233,7 @@ third-party web app, or a scan hook.
 
 | Field | Meaning |
 |---|---|
-| `match.url` / `match.type` | `contains` (default), `prefix`, `regex`; without `url` the injection applies to every page |
+| `match.url` / `match.type` | `contains` (default), `prefix`, `regex`; without `url` the injection applies to every page. The page runs a `regex` as **JavaScript**: a leading `(?i)` (ignore case) is translated, other Java-only constructs (`\Q…\E`, `\A`, `\Z`, `\z`, `(?>…)`, `a++`, other inline flags) are refused on import since 1.1.0 |
 | `match.source` | Only inject if the page source contains this text |
 | `when` | `documentStart` (before first render, no flicker – default) or `pageLoaded` |
 | `frames` | `main` (default) or `all` (only with `documentStart`) |
@@ -442,7 +450,7 @@ keystrokes never pass through the app.) The same fields exist in Industrial Keyb
 | `removeSpaces` | `false` | Remove all spaces |
 | `case` | `none` | `none`, `upper`, `lower` |
 | `stripLeading`, `stripTrailing` | `0` | Remove this many characters at the start / end (0–999), e.g. a check digit |
-| `replace` | `[]` | Replacements in order: `{ "find": "-", "with": "" }`; with `"regex": true` `find` is a Java regular expression and `with` may use `$1` |
+| `replace` | `[]` | Replacements in order: `{ "find": "-", "with": "" }`; with `"regex": true` `find` is a Java regular expression and `with` may use `$1`. A literal `$` is written `\\$` in JSON, a backslash `\\\\`; a reference to a group `find` does not have is refused on import |
 | `gs1` | `hri` | Camera only: GS1 codes as `(01)…(10)…` (`hri`) or raw with the group separator GS, U+001D (`raw`) |
 | `gsReplacement` | `null` | Replaces the GS separator in every scan, e.g. `""` (remove) or `"|"`; `null` keeps it |
 | `rules` | `[]` | Rules per code, see below |

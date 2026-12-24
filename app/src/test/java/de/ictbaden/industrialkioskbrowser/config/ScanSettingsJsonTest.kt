@@ -174,6 +174,37 @@ class ScanSettingsJsonTest {
     }
 
     @Test
+    fun `a replacement text that fails with every scan is refused`() {
+        // As JSON text: "$2" without a second group, "5$", a single backslash at the end, an unknown name.
+        for (with in listOf("${'$'}2", "5${'$'}", "\\\\", "${'$'}{name}")) {
+            for ((data, where) in mapOf(
+                """{"replace":[{"find":"-"},{"find":"^0+(.)","with":"$with","regex":true}]}""" to "profiles[0].scanner.data.replace[1].with",
+                """{"rules":[{"replace":[{"find":"^0+(.)","with":"$with","regex":true}]}]}""" to "profiles[0].scanner.data.rules[0].replace[0].with",
+            )) {
+                try {
+                    parse("""{"data":$data}""")
+                    fail("accepted $data")
+                } catch (e: ConfigException) {
+                    assertTrue("${e.message} should name $where", e.message!!.contains(where))
+                }
+            }
+        }
+        // Without "regex" the text is taken as it is.
+        assertEquals("${'$'}2", parse("""{"data":{"replace":[{"find":"0","with":"${'$'}2"}]}}""").data.replace.single().with)
+    }
+
+    @Test
+    fun `replacement texts with groups and escapes are accepted`() {
+        for ((find, with) in listOf(
+            "^0+(.)" to "${'$'}1", "^(0+)(.*)${'$'}" to "${'$'}2-${'$'}1${'$'}0", "x" to "\\\\${'$'}5", "x" to "\\\\\\\\", "(?<n>x)" to "${'$'}{n}",
+            // Alternatives, flags and an open quote in find must not disturb the check.
+            "a|(b)" to "${'$'}1", "(?i)(x)" to "${'$'}1", "(?x)(x) # comment" to "${'$'}1", "(x)\\\\Qa(" to "${'$'}1",
+        )) {
+            parse("""{"data":{"replace":[{"find":"$find","with":"$with","regex":true}]}}""")
+        }
+    }
+
+    @Test
     fun `queue defaults, round trip and compact export`() {
         // Older configurations have no scanner.queue: the queue is on with the defaults.
         assertEquals(ScanQueueSettings(), parse("{}").queue)

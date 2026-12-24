@@ -12,6 +12,11 @@
   **Behaviour change:** servers whose certificate does not contain the host name or IP address of the URL in
   `subjectAltName` (or only in the common name) are refused with `IKB-0007`. Pinned certificates (`sha256:`) are
   accepted as before, whatever name and dates they contain. See [Own CA certificates](docs/configuration.md#own-ca-certificates).
+- **An `allowList` of the wrong type no longer opens the browser for every host.** `"allowList": "wms.example.com"`
+  (text instead of an array) was taken for an empty list. **Behaviour change:** such a text is now read as a list of
+  hosts separated by commas, so the restriction applies; any other type, and `profiles` or `injections` that are not
+  arrays, are refused with the name of the field. A device that has already applied such a configuration keeps the open
+  list until the configuration is changed or sent again; check the *Allowed hosts* of the profile.
 - **Forms forwarded to a host outside the allow list.** An allowed server that answers a form with HTTP 307 or 308 could
   bring up the page of any other host. The browser now replaces that page with the error page `IKB-0010`. The form data
   has already been sent by then, which the WebView gives no way to prevent ([Limitations](docs/limitations.md)).
@@ -20,8 +25,17 @@
   question when the profile had no `allowList`. **Behaviour change:** without a list only pages on the host of the start
   URL and its subdomains get it; add the host to the `allowList` when the page with the camera is somewhere else.
 
+### Changed
+
+- **Behaviour change:** an import refuses regular expressions of injections that only Java knows (`\Q…\E`, `\A`,
+  `\Z`, `\z`, `(?>…)`, possessive quantifiers, inline flags other than a leading `(?i)`): the page runs them as
+  JavaScript, where they never worked. Stored configurations keep loading.
+
 ### Fixed
 
+- `scanner.data.replace`: a `with` that refers to a group that does not exist (`$2`), or ends in `$` or a backslash,
+  crashed the app with every matching scan. The import refuses it; if a device has it already, the scan is discarded
+  with a message (`IKB-0044`).
 - **One failing injection stopped all others** of the page, for example a regular expression with `(?i)`, which
   JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
 

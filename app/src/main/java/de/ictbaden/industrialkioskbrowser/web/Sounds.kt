@@ -91,6 +91,14 @@ class Sounds(private val context: Context, private val config: AppConfig) {
         private const val TAG = "Sounds"
         private const val SAMPLE_RATE = 22_050
 
+        /** Whether [play] knows what [spec] means; a `res:` sound still needs its resource. */
+        fun isKnown(spec: String): Boolean {
+            val value = spec.trim()
+            return value in listOf("none", "beep", "error") ||
+                value.startsWith(AppConfig.RES_PREFIX) ||
+                (value.startsWith("tone:") && parseTones(value.removePrefix("tone:")) != null)
+        }
+
         fun parseTones(spec: String): List<Pair<Int, Int>>? {
             val numbers = spec.split(':').map { it.trim().toIntOrNull() ?: return null }
             if (numbers.isEmpty() || numbers.size % 2 != 0) return null

@@ -157,6 +157,49 @@ class ConfigJsonTest {
     }
 
     @Test
+    fun `an allow list written as text is read as hosts separated by commas`() {
+        fun list(value: String) = ConfigJson.parse("""{"profiles":[{"startUrl":"https://x.test","allowList":$value}]}""").profiles.single().allowList
+        assertEquals(listOf("wms.example.com"), list(""""wms.example.com""""))
+        assertEquals(listOf("wms.example.com", "sso.example.org"), list("""" wms.example.com, sso.example.org,""""))
+        assertEquals(emptyList<String>(), list("null"))
+    }
+
+    @Test
+    fun `lists of another type are refused with their path instead of counting as empty`() {
+        // An empty allow list opens the browser for every host.
+        assertRejected("""{"profiles":[{"startUrl":"https://x","allowList":5}]}""", "profiles[0].allowList must be an array of host names")
+        assertRejected("""{"profiles":[{"startUrl":"https://x","allowList":{"host":"a"}}]}""", "profiles[0].allowList must be an array")
+        assertRejected("""{"profiles":[{"startUrl":"https://x","allowList":["a.example",{"host":"b"}]}]}""", "profiles[0].allowList[1]")
+        assertRejected("""{"profiles":[{"startUrl":"https://x","allowList":["a.example",null]}]}""", "profiles[0].allowList[1]")
+        assertRejected("""{"profiles":{"startUrl":"https://x"}}""", "profiles must be an array")
+        assertRejected("""{"profiles":[{"startUrl":"https://x","injections":{"css":"x"}}]}""", "profiles[0].injections must be an array")
+    }
+
+    @Test
+    fun `injection expressions JavaScript does not know are refused with their path`() {
+        fun config(url: String) = """{"profiles":[{"startUrl":"https://x","injections":[{"match":{"url":"$url","type":"regex"},"css":"x"}]}]}"""
+        assertEquals("(?i)/pick/", ConfigJson.parse(config("(?i)/pick/")).profiles.single().injections.single().urlMatch)
+        assertRejected(config("""\\Q/pick/\\E"""), "profiles[0].injections[0].match.url: \\Q ")
+        assertRejected(config("/pick/a++"), "profiles[0].injections[0].match.url")
+        assertRejected(config("(?s)/pick/"), "profiles[0].injections[0].match.url")
+    }
+
+    @Test
+    fun `finds plain passwords, also in a text that cannot be read`() {
+        fun found(text: String) = ConfigJson.passwordsIn(text).let { listOf(it.admin, it.exit) }
+        assertEquals(listOf(true, false), found("""{"global":{"adminPassword":"x"}}"""))
+        assertEquals(listOf(false, true), found("""{"global":{"exitPassword":"x","adminPasswordHash":"y"}}"""))
+        assertEquals(listOf(false, false), found("""{"global":{"adminPasswordHash":"x","adminPassword":""}}"""))
+        assertEquals(listOf(true, true), found("""{"adminpassword":"x","Global":{"ExitPassword":"y"}}"""))
+        // No JSON: the name of the field is enough, but not the one of the hash.
+        assertEquals(listOf(true, false), found("""{"global":{"adminPassword":"x"}, broken"""))
+        assertEquals(listOf(true, false), found("adminPassword=x"))
+        assertEquals(listOf(false, false), found("""{"global":{"adminPasswordHash":"x"}, broken"""))
+        // The word in a script is no password.
+        assertEquals(listOf(false, false), found("""{"resources":{"a.js":{"text":"var adminPassword = ask();"}}}"""))
+    }
+
+    @Test
     fun `language follows the device unless configured`() {
         assertEquals(Languages.AUTO, ConfigJson.parse("{}").global.language)
         val chinese = ConfigJson.parse("""{"global":{"language":"zh-hans"}}""")
@@ -174,11 +217,13 @@ class ConfigJsonTest {
         assertFalse(PasswordHasher.verify("correct", "pbkdf2-sha256\$x\$y\$z"))
     }
 
-    private fun assertRejected(json: String) {
+    private fun assertRejected(json: String, message: String = "") {
         try {
             ConfigJson.parse(json)
-            fail("Expected rejection of $json")
-        } catch (_: ConfigException) {
+        } catch (e: ConfigException) {
+            assertTrue("${e.message} should contain $message", e.message!!.contains(message))
+            return
         }
+        fail("Expected rejection of $json")
     }
 }

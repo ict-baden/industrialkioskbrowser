@@ -2,10 +2,12 @@ package de.ictbaden.industrialkioskbrowser.config
 
 import de.ictbaden.industrialkioskbrowser.scanner.Symbologies
 import de.ictbaden.industrialkioskbrowser.web.CustomTrust
+import de.ictbaden.industrialkioskbrowser.web.InjectionScripts
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Base64
+import java.util.regex.Pattern
 
 class ConfigException(message: String) : Exception(message)
 
@@ -24,10 +26,34 @@ object ConfigJson {
     /** For sources that know the size before they read: a file of gigabytes must not be loaded just to be refused. */
     fun tooLarge() = ConfigException("Configuration is larger than ${MAX_LENGTH / (1024 * 1024)} MB")
 
-    /** Plain JSON or a barcode payload packed by [ConfigCodec] (`ICTZ1:`). */
-    fun parse(text: String): AppConfig {
+    /** A configuration and what the app did not understand in it ([ConfigCheck]). */
+    class Parsed(
+        val config: AppConfig,
+        val warnings: List<String>,
+        /** At least one field or value is unknown: a newer version of the app may understand more of it. */
+        val unknown: Boolean,
+    )
+
+    /**
+     * Plain JSON or a barcode payload packed by [ConfigCodec] (`ICTZ1:`).
+     *
+     * [stored]: the app's own file. Checks that were added later (values in `scanner.data.replace`, regular
+     * expressions of injections, …) must not refuse it, otherwise a device would lose its profiles, its
+     * password and the kiosk lock with an update. They only apply to what is imported.
+     */
+    fun parse(text: String, stored: Boolean = false): AppConfig = read(rootOf(text), stored)
+
+    /** [parse] for an import, with everything the administrator should have a look at. */
+    fun parseWithWarnings(text: String): Parsed {
+        val root = rootOf(text)
+        val config = read(root, stored = false)
+        val check = ConfigCheck.check(root)
+        return Parsed(config, check.warnings, check.unknown)
+    }
+
+    private fun rootOf(text: String): JSONObject {
         if (text.length > MAX_LENGTH) throw tooLarge()
-        val root = try {
+        return try {
             JSONObject(ConfigCodec.unpack(text).trim())
         } catch (e: JSONException) {
             throw ConfigException("Invalid JSON: ${withoutInput(e)}")
@@ -35,16 +61,19 @@ object ConfigJson {
             // org.json parses recursively: thousands of nested brackets would otherwise crash the app.
             throw ConfigException("Invalid JSON: nested too deeply")
         }
+    }
+
+    private fun read(root: JSONObject, stored: Boolean): AppConfig {
         val version = root.optInt("version", VERSION)
         if (version > VERSION) throw ConfigException("Configuration version $version is not supported")
 
         val resources = parseResources(root.optJSONObject("resources") ?: JSONObject())
         val global = parseGlobal(root.optJSONObject("global") ?: JSONObject(), resources)
-        val profilesJson = root.optJSONArray("profiles") ?: JSONArray()
+        val profilesJson = array(root, "profiles", "profiles", stored)
         val profiles = (0 until profilesJson.length()).map { index ->
             val json = profilesJson.optJSONObject(index)
                 ?: throw ConfigException("profiles[$index] is not an object")
-            parseProfile(json, index, resources)
+            parseProfile(json, index, resources, stored)
         }
         val duplicate = profiles.groupBy { it.id }.entries.firstOrNull { it.value.size > 1 }
         if (duplicate != null) throw ConfigException("Profile ID \"${duplicate.key}\" is used more than once")
@@ -65,6 +94,40 @@ object ConfigJson {
     }
 
     private val NOT_AN_OBJECT = Regex("(?s)^Value .* of type (\\S+) cannot be converted to \\S+$")
+
+    /** Which passwords a text contains: [admin] and [exit] in plain text, [adminHash] as a hash. */
+    class Passwords(val isJson: Boolean, val admin: Boolean, val exit: Boolean, val adminHash: Boolean)
+
+    /**
+     * Also for a text [parse] refuses – that is when nobody looks at the file any more. Text that is no JSON
+     * object is searched for the name of the field.
+     */
+    fun passwordsIn(text: String): Passwords {
+        val unpacked = try {
+            ConfigCodec.unpack(text)
+        } catch (_: ConfigException) {
+            text
+        }
+        val root = try {
+            JSONObject(unpacked.trim())
+        } catch (_: JSONException) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        }
+        fun contains(name: String): Boolean {
+            // Not only where it belongs: a password on the wrong level or with a typo in upper and lower case is as readable.
+            if (root == null) return Regex("$name(?!Hash)", RegexOption.IGNORE_CASE).containsMatchIn(unpacked)
+            val places = listOf(root) + root.keys().asSequence().filter { it.equals("global", ignoreCase = true) }.mapNotNull(root::optJSONObject)
+            return places.any { place -> place.keys().asSequence().any { it.equals(name, ignoreCase = true) && place.optNonBlank(it) != null } }
+        }
+        return Passwords(
+            isJson = root != null,
+            admin = contains("adminPassword"),
+            exit = contains("exitPassword"),
+            adminHash = root?.optJSONObject("global")?.optNonBlank("adminPasswordHash") != null,
+        )
+    }
 
     /** Plain-text `global.adminPassword` of a configuration, to check that it comes from the administrator. */
     fun plainAdminPassword(text: String): String? = try {
@@ -142,6 +205,10 @@ object ConfigJson {
 
     // region parsing
 
+    /** An array that decides what is left of the configuration: something else in its place is an error, not "empty". */
+    private fun array(json: JSONObject, key: String, where: String, stored: Boolean): JSONArray =
+        json.optJSONArray(key) ?: if (stored || json.isNull(key)) JSONArray() else throw ConfigException("$where must be an array")
+
     private fun parseGlobal(json: JSONObject, resources: Map<String, Resource>): GlobalSettings {
         val branding = json.optJSONObject("branding") ?: JSONObject()
         val logo = branding.optNonBlank("logo")
@@ -215,7 +282,7 @@ object ConfigJson {
             }
         }
 
-    private fun parseProfile(json: JSONObject, index: Int, resources: Map<String, Resource>): Profile {
+    private fun parseProfile(json: JSONObject, index: Int, resources: Map<String, Resource>, stored: Boolean): Profile {
         val where = "profiles[$index]"
         val startUrl = json.optNonBlank("startUrl") ?: throw ConfigException("$where: startUrl is missing")
         if (!startUrl.startsWith("http://", ignoreCase = true) && !startUrl.startsWith("https://", ignoreCase = true)) {
@@ -230,7 +297,7 @@ object ConfigJson {
         val defaults = Profile(id = id, name = name, startUrl = startUrl)
         val profile = defaults.copy(
             color = color(json.optNonBlank("color"), "$where.color"),
-            allowList = json.optStringList("allowList"),
+            allowList = allowList(json, where, stored),
             launchOnStartup = json.optBoolean("launchOnStartup", defaults.launchOnStartup),
             userAgent = json.optNonBlank("userAgent"),
             clearCacheOnStart = json.optBoolean("clearCacheOnStart", defaults.clearCacheOnStart),
@@ -239,7 +306,7 @@ object ConfigJson {
             allowDownloads = json.optBoolean("allowDownloads", defaults.allowDownloads),
             viewport = parseViewport(json),
             keyboard = parseKeyboard(json.optJSONObject("keyboard") ?: JSONObject(), where),
-            injections = parseInjections(json.optJSONArray("injections") ?: JSONArray(), where),
+            injections = parseInjections(array(json, "injections", "$where.injections", stored), where, stored),
             errorPages = ErrorPageSettings(
                 template = errorPages.optNonBlank("template"),
                 showHttpErrors = errorPages.optBoolean("showHttpErrors", false),
@@ -264,14 +331,33 @@ object ConfigJson {
                 genericIntent = GenericIntent.parse(scanner.optNonBlank("genericIntent")),
                 engine = ScanEngine.parse(scanner.optNonBlank("engine")),
                 camera = parseCamera(scanner.optJSONObject("camera") ?: JSONObject(), "$where.scanner.camera"),
-                data = parseData(scanner.optJSONObject("data") ?: JSONObject(), "$where.scanner.data"),
-                ocr = parseOcr(scanner.optJSONObject("ocr") ?: JSONObject(), "$where.scanner.ocr"),
+                data = parseData(scanner.optJSONObject("data") ?: JSONObject(), "$where.scanner.data", stored),
+                ocr = parseOcr(scanner.optJSONObject("ocr") ?: JSONObject(), "$where.scanner.ocr", stored),
                 nfc = parseNfc(scanner.optJSONObject("nfc") ?: JSONObject(), "$where.scanner.nfc"),
                 queue = parseQueue(scanner.optJSONObject("queue") ?: JSONObject(), "$where.scanner.queue"),
             ),
         )
-        checkResourceReferences(profile, resources, where)
+        // Up to 1.0.1 the settings could store a sound that does not exist; such a sound just stays silent.
+        if (!stored) checkResourceReferences(profile, resources, where)
         return profile
+    }
+
+    /**
+     * An empty list opens the browser for every host, so nothing may silently become one: a text is read as
+     * hosts separated by commas (many MDM forms only offer text), any other type is an error.
+     */
+    private fun allowList(json: JSONObject, where: String, stored: Boolean): List<String> {
+        if (stored) return json.optStringList("allowList")
+        val value = json.opt("allowList")
+        val entries = when {
+            json.isNull("allowList") -> emptyList()
+            value is String -> value.split(',')
+            value is JSONArray -> (0 until value.length()).map { i ->
+                value.opt(i) as? String ?: throw ConfigException("$where.allowList[$i] must be a host name")
+            }
+            else -> throw ConfigException("$where.allowList must be an array of host names")
+        }
+        return entries.map(String::trim).filter(String::isNotEmpty)
     }
 
     private fun parseViewport(profile: JSONObject): ViewportSettings {
@@ -321,7 +407,7 @@ object ConfigJson {
         )
     }
 
-    private fun parseInjections(array: JSONArray, where: String): List<Injection> = (0 until array.length()).map { i ->
+    private fun parseInjections(array: JSONArray, where: String, stored: Boolean): List<Injection> = (0 until array.length()).map { i ->
         val json = array.optJSONObject(i) ?: throw ConfigException("$where.injections[$i] is not an object")
         val match = json.optJSONObject("match") ?: JSONObject()
         val urlMatch = match.optNonBlank("url").orEmpty()
@@ -344,6 +430,11 @@ object ConfigJson {
                 Regex(injection.urlMatch)
             } catch (e: IllegalArgumentException) {
                 throw ConfigException("$where.injections[$i]: invalid regular expression: ${e.message}")
+            }
+            if (!stored) {
+                InjectionScripts.unsupportedRegex(injection.urlMatch)?.let {
+                    throw ConfigException("$where.injections[$i].match.url: $it does not exist in JavaScript regular expressions, and the page runs it as JavaScript")
+                }
             }
         }
         injection
@@ -373,12 +464,16 @@ object ConfigJson {
         )
     }
 
-    private fun parseOcr(json: JSONObject, where: String): OcrSettings {
+    private fun parseOcr(json: JSONObject, where: String, stored: Boolean): OcrSettings {
         val d = OcrSettings()
-        val mode = enumOf(json, "mode", where, d.mode)
+        var mode = enumOf(json, "mode", where, d.mode)
         val pattern = json.optNonBlank("pattern")
         if (pattern != null) regex(pattern, "$where.pattern")
-        if (mode == OcrMode.PATTERN && pattern == null) throw ConfigException("$where.pattern is required for mode \"pattern\"")
+        if (mode == OcrMode.PATTERN && pattern == null) {
+            if (!stored) throw ConfigException("$where.pattern is required for mode \"pattern\"")
+            // Up to 1.0.1 the settings could store this, and the next start then fell back to the demo profile.
+            mode = OcrMode.PICK
+        }
         return OcrSettings(
             enabled = json.optBoolean("enabled", d.enabled),
             mode = mode,
@@ -417,7 +512,7 @@ object ConfigJson {
         )
     }
 
-    private fun parseData(json: JSONObject, where: String): ScanDataSettings {
+    private fun parseData(json: JSONObject, where: String, stored: Boolean): ScanDataSettings {
         val d = ScanDataSettings()
         val rulesJson = when {
             json.isNull("rules") -> JSONArray()
@@ -425,7 +520,7 @@ object ConfigJson {
         }
         val rules = (0 until rulesJson.length()).map { i ->
             val rule = rulesJson.optJSONObject(i) ?: throw ConfigException("$where.rules[$i] is not an object")
-            parseRule(rule, "$where.rules[$i]")
+            parseRule(rule, "$where.rules[$i]", stored)
         }
         return ScanDataSettings(
             prefix = text(json, "prefix") ?: d.prefix,
@@ -435,7 +530,7 @@ object ConfigJson {
             case = enumOf(json, "case", where, d.case),
             stripLeading = intIn(json, "stripLeading", where, d.stripLeading, 0, 999),
             stripTrailing = intIn(json, "stripTrailing", where, d.stripTrailing, 0, 999),
-            replace = replacements(json, where) ?: d.replace,
+            replace = replacements(json, where, stored) ?: d.replace,
             gs1 = enumOf(json, "gs1", where, d.gs1),
             gsReplacement = text(json, "gsReplacement"),
             rules = rules,
@@ -443,7 +538,7 @@ object ConfigJson {
         )
     }
 
-    private fun parseRule(json: JSONObject, where: String): ScanRule {
+    private fun parseRule(json: JSONObject, where: String, stored: Boolean): ScanRule {
         val pattern = json.optNonBlank("pattern")
         if (pattern != null) regex(pattern, "$where.pattern")
         return ScanRule(
@@ -460,20 +555,38 @@ object ConfigJson {
             stripLeading = if (json.isNull("stripLeading")) null else intIn(json, "stripLeading", where, 0, 0, 999),
             stripTrailing = if (json.isNull("stripTrailing")) null else intIn(json, "stripTrailing", where, 0, 0, 999),
             removeSpaces = if (json.isNull("removeSpaces")) null else json.optBoolean("removeSpaces"),
-            replace = replacements(json, where),
+            replace = replacements(json, where, stored),
         )
     }
 
     /** `null` when the field is missing or null; an empty array stays empty. */
-    private fun replacements(json: JSONObject, where: String): List<Replacement>? {
+    private fun replacements(json: JSONObject, where: String, stored: Boolean): List<Replacement>? {
         if (json.isNull("replace")) return null
         val array = json.optJSONArray("replace") ?: throw ConfigException("$where.replace must be an array")
         return (0 until array.length()).map { i ->
             val entry = array.optJSONObject(i) ?: throw ConfigException("$where.replace[$i] is not an object")
             val find = text(entry, "find")?.ifEmpty { null } ?: throw ConfigException("$where.replace[$i].find is missing")
             val isRegex = entry.optBoolean("regex", false)
-            if (isRegex) regex(find, "$where.replace[$i].find")
-            Replacement(find, text(entry, "with").orEmpty(), isRegex)
+            val with = text(entry, "with").orEmpty()
+            if (isRegex) {
+                regex(find, "$where.replace[$i].find")
+                if (!stored) replacementText(find, with, "$where.replace[$i].with")
+            }
+            Replacement(find, with, isRegex)
+        }
+    }
+
+    /**
+     * A `with` that refers to a group `find` does not have (`$2`), or ends in `$` or a backslash, only fails
+     * when a code matches – then with every scan. So it is evaluated once here: the empty alternative in front
+     * always matches the empty text, and the groups of `find` keep their numbers and names.
+     */
+    private fun replacementText(find: String, with: String, where: String) {
+        val matcher = runCatching { Pattern.compile("|$find") }.getOrNull()?.matcher("") ?: return
+        try {
+            matcher.replaceAll(with)
+        } catch (e: RuntimeException) {
+            throw ConfigException("$where: ${e.message?.lineSequence()?.firstOrNull()} ($1 is the first group of find; write \\$ for a dollar sign and \\\\ for a backslash)")
         }
     }
 
