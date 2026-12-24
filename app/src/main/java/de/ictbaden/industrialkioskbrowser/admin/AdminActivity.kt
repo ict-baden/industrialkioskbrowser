@@ -192,6 +192,9 @@ class AdminActivity : AppCompatActivity() {
                 Provisioning.lastError(this)?.let {
                     row(R.drawable.ic_info, getString(R.string.last_provisioning_error), withCode(it, ErrorCodes.PROVISIONING), onClick = null)
                 },
+                Provisioning.lastWarnings(this)?.let {
+                    row(R.drawable.ic_info, getString(R.string.last_configuration_notes), it, onClick = null)
+                },
             ),
         )
 
@@ -675,9 +678,10 @@ class AdminActivity : AppCompatActivity() {
         confirmImport(scan.data)
     }
 
-    private fun confirmImport(text: String) {
-        val imported = try {
-            ConfigJson.parse(text)
+    @VisibleForTesting
+    internal fun confirmImport(text: String) {
+        val parsed = try {
+            ConfigJson.parseWithWarnings(text)
         } catch (e: ConfigException) {
             MaterialAlertDialogBuilder(this)
                 .setIcon(Dialogs.icon(this, R.drawable.ic_info))
@@ -688,14 +692,20 @@ class AdminActivity : AppCompatActivity() {
                 .show()
             return
         }
+        val profiles = parsed.config.profiles.size
+        val question = resources.getQuantityString(R.plurals.import_confirm_message, profiles, profiles)
+        // Field names and paths, so the notes themselves stay English like the validation errors.
+        val notes = if (parsed.warnings.isEmpty()) "" else "\n\n${getString(R.string.import_notes)}\n${parsed.warnings.joinToString("\n") { "• $it" }}"
         MaterialAlertDialogBuilder(this)
             .setIcon(Dialogs.icon(this, R.drawable.ic_upload))
             .setTitle(R.string.import_confirm_title)
-            .setMessage(resources.getQuantityString(R.plurals.import_confirm_message, imported.profiles.size, imported.profiles.size))
+            .setMessage(question + notes)
             .setPositiveButton(R.string.button_import) { _, _ ->
-                store.import(imported)
-                AppLanguage.apply(store.config.global.language)
-                toast(getString(R.string.config_imported))
+                if (saveConfig { current -> ConfigStore.imported(parsed.config, current) }) {
+                    Provisioning.reportWarnings(this, "Import", parsed.warnings)
+                    AppLanguage.apply(store.config.global.language)
+                    toast(getString(R.string.config_imported))
+                }
                 render()
             }
             .setNegativeButton(R.string.button_cancel, null)

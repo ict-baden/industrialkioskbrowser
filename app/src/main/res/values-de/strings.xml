@@ -115,6 +115,7 @@
     <string name="import_barcode_summary">QR-Code mit JSON scannen</string>
     <string name="import_barcode_message">Scannen Sie jetzt den Barcode mit der Konfiguration (QR-Code mit JSON).</string>
     <string name="last_provisioning_error">Letzter Fehler bei der Verteilung</string>
+    <string name="last_configuration_notes">Hinweise zur letzten Konfiguration</string>
     <string name="password_not_set">Nicht gesetzt</string>
     <string name="password_set">Gesetzt</string>
     <string name="kiosk_mode">Kiosk-Modus</string>

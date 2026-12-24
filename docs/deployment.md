@@ -115,8 +115,12 @@ version – Zebra leaves it writable for all apps (`drwxrwxrwx`, checked on Andr
 - Once an admin password is set, the file must contain it in plain text as
   `global.adminPassword`. It proves the file comes from the administrator; it never replaces
   the password that is set. Exported configurations contain only the hash – add the plain
-  password before pushing them. After the import the app **deletes** such a file, because
-  other apps could read the password there.
+  password before pushing them.
+- The app **deletes** a file with a plain `adminPassword` or `exitPassword` after reading it, because
+  other apps could read the password there – since 1.1.0 also when the file is refused (invalid, wrong
+  password). The error under *Settings → Configuration* then ends with "the file was deleted, it
+  contained a plain password": correct the file and send it again. A file that is not valid JSON is only
+  deleted once it has not changed for 30 seconds, it may still be arriving.
 - Without an admin password a file in the app folder is accepted on EMM-managed devices and from
   Android 11 on (there only adb, i.e. someone with the unlocked device on USB, can write into the
   folder). On unmanaged Android 8–10 devices set a password first or use `/enterprise/usr/`.
@@ -125,11 +129,13 @@ version – Zebra leaves it writable for all apps (`drwxrwxrwx`, checked on Andr
   other app can replace the configuration.
 - A file in `/enterprise/usr/` that should stay on the device (to configure the app again after
   an enterprise reset) carries `global.adminPasswordHash` instead of the plain password. It is
-  applied while no password is set, which is the state after the reset, and is not deleted.
+  applied while no password is set, which is the state after the reset, and is not deleted. Use
+  `global.exitPasswordHash` in it as well (export the configuration to get both hashes); a plain
+  `exitPassword` stays readable there and is pointed out in the notes on the configuration.
 
 A refused file is shown under **Settings → Configuration** and is only read again when it
 changes (a file that arrives while wrong passwords have locked the check is read once the
-lock has expired).
+lock has expired) or after an [update of the app](#after-an-update-of-the-app).
 
 > **Changed in 1.0.0:** files in `/enterprise/usr/` used to be trusted, were applied without
 > the admin password and could replace it. A staging job that updates the configuration there
@@ -164,7 +170,9 @@ adb shell am broadcast \
 
 Result code (for ordered broadcasts): `-1` = installed, `2` = refused (admin password
 missing or wrong, locked after wrong passwords, or unmanaged device without a password),
-`3` = invalid configuration. An open profile whose settings changed starts again right away.
+`3` = invalid configuration. The result text of an installed configuration ends with
+`; warnings: …` when it contains something the app does not know
+([Notes](configuration.md#overview)). An open profile whose settings changed starts again right away.
 
 ## QR code
 
@@ -193,6 +201,28 @@ or compressed, for longer configurations:
 ```bash
 python3 -c "import sys,zlib,base64,json;j=json.dumps(json.load(open(sys.argv[1])),separators=(',',':')).encode();c=zlib.compressobj(9,zlib.DEFLATED,-15);print('ICTZ1:'+base64.urlsafe_b64encode(c.compress(j)+c.flush()).decode().rstrip('='))" config.json | qrencode -o config-qr.png
 ```
+
+## After an update of the app
+
+Every source is applied once, and again when it changes – not with every start, so that changes made on
+the device stay. Since 1.1.0 the app also remembers when it did **not** understand all of a managed
+configuration or a configuration file (refused as invalid, or an unknown field or value). The next
+version of the app then applies the unchanged source once more. So a setting of a newer version can be
+rolled out before the app itself is updated. A configuration that was understood completely is not touched
+by an update.
+
+- Coming from 1.0.x there is no such record yet: settings that are new in 1.1.0 and were distributed
+  before the update only take effect when the configuration is changed or sent again.
+- A file that stays on the device with `global.adminPasswordHash` is not applied again once an admin
+  password is set, because it cannot prove that it comes from the administrator.
+
+## Damaged configuration
+
+The app keeps a second copy of its configuration (since 1.1.0). If the first one cannot be read when the
+app starts, the copy is used. If neither can be read, the managed configuration
+and the configuration files that are still on the device are applied again. Both cases are shown under
+**Settings → Last provisioning error**. A device that was set up by hand, or with a file that was deleted
+because of its plain password, has to be configured again.
 
 ## Updates and signing
 

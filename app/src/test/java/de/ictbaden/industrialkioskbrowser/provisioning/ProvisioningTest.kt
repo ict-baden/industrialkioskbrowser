@@ -1,7 +1,9 @@
 package de.ictbaden.industrialkioskbrowser.provisioning
 
 import android.content.Context
+import android.content.RestrictionsManager
 import android.os.Build
+import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
@@ -10,6 +12,7 @@ import de.ictbaden.industrialkioskbrowser.config.ConfigStore
 import de.ictbaden.industrialkioskbrowser.config.GlobalSettings
 import de.ictbaden.industrialkioskbrowser.config.PasswordHasher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -17,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -201,6 +205,154 @@ class ProvisioningTest {
             file.delete()
         }
     }
+
+    @Test
+    fun `a refused file with a plain password is deleted`() {
+        val hash = PasswordHasher.hash("secret")
+        store.import(AppConfig.initial("Demo").copy(global = GlobalSettings(adminPasswordHash = hash)))
+        for (json in listOf(
+            """{"global":{"adminPassword":"secret","trustedCertificates":["broken"]},"profiles":[{"startUrl":"$URL"}]}""", // invalid
+            """{"global":{"adminPassword":"wrong"},"profiles":[{"startUrl":"$URL"}]}""", // refused
+            """{"global":{"adminPassword":"secret"},""", // no JSON
+            """{"global":{"exitPassword":"secret"},"profiles":[{"startUrl":"$URL"}]}""",
+        )) {
+            write(json)
+            Provisioning.applyAll(context)
+            assertFalse(json, file.exists())
+            val error = Provisioning.lastError(context)!!
+            assertTrue(error, error.endsWith("the file was deleted, it contained a plain password"))
+            assertFalse(error, error.contains("secret"))
+            assertEquals(hash, store.config.global.adminPasswordHash)
+            assertNotEquals(URL, store.config.profiles.first().startUrl)
+        }
+        // Without a password in it there is nothing to protect.
+        write("""{"global":{"adminPasswordHash":"$hash","trustedCertificates":["broken"]},"profiles":[]}""")
+        Provisioning.applyAll(context)
+        assertTrue(file.exists())
+        assertFalse(Provisioning.lastError(context)!!.contains("file was deleted"))
+    }
+
+    @Test
+    fun `the same file is checked again after it was refused and deleted`() {
+        store.import(AppConfig.initial("Demo").copy(global = GlobalSettings(adminPasswordHash = PasswordHasher.hash("old"))))
+        val json = """{"global":{"adminPassword":"new"},"profiles":[{"startUrl":"$URL"}]}"""
+        write(json)
+        val modified = file.lastModified()
+        Provisioning.applyAll(context)
+        assertFalse(file.exists())
+
+        // The password is changed on the device, the tool sends the unchanged file.
+        store.update { it.copy(global = it.global.copy(adminPasswordHash = PasswordHasher.hash("new"))) }
+        write(json)
+        file.setLastModified(modified)
+        Provisioning.applyAll(context)
+        assertEquals(URL, store.config.profiles.single().startUrl)
+    }
+
+    @Test
+    fun `a file that is still being written is not deleted`() {
+        val json = """{"global":{"adminPassword":"secret"},"profiles":[{"startUrl":"$URL"}]}"""
+        write(json.take(60))
+        file.setLastModified(System.currentTimeMillis() - 1_000)
+        Provisioning.applyAll(context)
+        assertTrue(file.exists())
+        assertTrue(Provisioning.lastError(context)!!.contains("Invalid JSON"))
+        // The rest arrives.
+        write(json)
+        Provisioning.applyAll(context)
+        assertEquals(URL, store.config.profiles.single().startUrl)
+        assertNull(Provisioning.lastError(context))
+
+        // Nothing more came for a while.
+        write(json.take(60))
+        file.setLastModified(System.currentTimeMillis() - 60_000)
+        Provisioning.applyAll(context)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun `the file for the enterprise reset stays, a plain exit password in it is pointed out`() {
+        val hash = PasswordHasher.hash("first")
+        write("""{"global":{"adminPasswordHash":"$hash","exitPassword":"exit"},"profiles":[{"startUrl":"$URL"}]}""", enterpriseFile)
+        Provisioning.applyAll(context)
+        assertEquals(URL, store.config.profiles.single().startUrl)
+        assertTrue(enterpriseFile.exists())
+        assertTrue(Provisioning.lastWarnings(context)!!.contains("global.exitPassword"))
+    }
+
+    @Test
+    fun `after the loss of the configuration the managed configuration is applied again`() {
+        manage("""{"global":{"adminPassword":"secret","hideExit":true},"profiles":[{"id":"wms","startUrl":"$URL"}]}""")
+        Provisioning.applyAll(context)
+        assertNull(Provisioning.lastError(context))
+        listOf("config.json", "config.json.bak").forEach { File(context.filesDir, it).writeText("") }
+        ConfigStore.reset()
+
+        Provisioning.applyAll(context)
+        assertEquals("wms", store.config.profiles.single().id)
+        assertTrue(PasswordHasher.verify("secret", store.config.global.adminPasswordHash))
+        assertTrue(store.config.global.hideExit)
+        assertTrue(Provisioning.lastError(context)!!.contains("Stored configuration was unreadable"))
+        // Only once: a change on the device is not lost with the next start.
+        store.update { it.copy(global = it.global.copy(hideExit = false)) }
+        ConfigStore.reset()
+        Provisioning.applyAll(context)
+        assertFalse(store.config.global.hideExit)
+    }
+
+    @Test
+    fun `a newer version applies what an older one did not understand`() {
+        manage("""{"profiles":[{"id":"wms","startUrl":"$URL","futureField":1}]}""")
+        Provisioning.applyAll(context, versionCode = 1)
+        assertTrue(Provisioning.lastWarnings(context)!!.contains("profiles[0].futureField"))
+        rename("changed on the device")
+
+        Provisioning.applyAll(context, versionCode = 1)
+        assertEquals("changed on the device", store.config.profiles.single().name)
+        Provisioning.applyAll(context, versionCode = 2)
+        assertEquals(URL, store.config.profiles.single().name)
+        // Applied by version 2, not with every start.
+        rename("changed again")
+        Provisioning.applyAll(context, versionCode = 2)
+        assertEquals("changed again", store.config.profiles.single().name)
+    }
+
+    @Test
+    fun `a configuration that was understood is not applied again after an update`() {
+        manage("""{"profiles":[{"id":"wms","startUrl":"$URL"}]}""")
+        Provisioning.applyAll(context, versionCode = 1)
+        assertNull(Provisioning.lastWarnings(context))
+        rename("changed on the device")
+        Provisioning.applyAll(context, versionCode = 2)
+        assertEquals("changed on the device", store.config.profiles.single().name)
+    }
+
+    @Test
+    fun `a refused configuration is tried again by a newer version`() {
+        manage("""{"version":99,"profiles":[{"startUrl":"$URL"}]}""")
+        Provisioning.applyAll(context, versionCode = 1)
+        context.getSharedPreferences("provisioning", Context.MODE_PRIVATE).edit().remove("last_error").commit()
+        Provisioning.applyAll(context, versionCode = 1)
+        assertNull(Provisioning.lastError(context))
+        Provisioning.applyAll(context, versionCode = 2)
+        assertTrue(Provisioning.lastError(context)!!.contains("version 99"))
+    }
+
+    @Test
+    fun `a file that stayed on the device is not refused after an update`() {
+        // Contains only the hash, so it could not prove anything now that the password is set.
+        write("""{"global":{"adminPasswordHash":"${PasswordHasher.hash("first")}"},"profiles":[{"startUrl":"$URL","futureField":1}]}""", enterpriseFile)
+        Provisioning.applyAll(context, versionCode = 1)
+        assertEquals(URL, store.config.profiles.single().startUrl)
+        repeat(AdminGate.MAX_FAILURES) { Provisioning.applyAll(context, versionCode = 2 + it) }
+        assertNull(Provisioning.lastError(context))
+        assertFalse(AdminGate.isLocked(context, AdminGate.Source.FILE))
+    }
+
+    private fun manage(configJson: String) = shadowOf(context.getSystemService(RestrictionsManager::class.java))
+        .setApplicationRestrictions(Bundle().apply { putString("config_json", configJson) })
+
+    private fun rename(name: String) = store.update { config -> config.copy(profiles = config.profiles.map { it.copy(name = name) }) }
 
     private fun write(json: String, file: File = this.file) {
         file.parentFile!!.mkdirs()

@@ -116,6 +116,7 @@
     <string name="import_barcode_summary">Escanear un código QR con JSON</string>
     <string name="import_barcode_message">Escanee ahora el código de barras de la configuración (código QR con JSON).</string>
     <string name="last_provisioning_error">Último error de aprovisionamiento</string>
+    <string name="last_configuration_notes">Avisos sobre la última configuración</string>
     <string name="password_not_set">Sin definir</string>
     <string name="password_set">Definida</string>
     <string name="kiosk_mode">Modo quiosco</string>

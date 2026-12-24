@@ -115,6 +115,26 @@ class ProfileSettingsTest {
         assertNothingLost()
     }
 
+    @Test
+    fun `the import shows what was not understood before and after it`() {
+        val activity = Robolectric.buildActivity(AdminActivity::class.java).setup().get()
+        activity.confirmImport("""{"profiles":[{"id":"new","startUrl":"https://wms.example.com","allowlist":["wms.example.com"]}]}""")
+        idle()
+        val dialog = dialog()
+        assertTrue(texts(dialog.window!!.decorView).any { "profiles[0].allowlist: unknown field" in it.text })
+        assertNull(row(activity, R.string.last_configuration_notes))
+        save(dialog)
+        assertEquals("new", ConfigStore.get(context).config.profiles.single().id)
+        assertNotNull(row(activity, R.string.last_configuration_notes))
+
+        // A clean configuration takes the notes away again.
+        activity.confirmImport("""{"profiles":[{"id":"clean","startUrl":"https://wms.example.com"}]}""")
+        idle()
+        save(dialog())
+        assertNull(Provisioning.lastWarnings(context))
+        assertNull(row(activity, R.string.last_configuration_notes))
+    }
+
     /** Neither now nor after a restart of the app. */
     private fun assertNothingLost() {
         assertEquals(saved.global, ConfigStore.get(context).config.global)

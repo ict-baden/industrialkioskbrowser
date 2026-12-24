@@ -24,6 +24,9 @@ class ConfigReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != "${context.packageName}$ACTION_SUFFIX") return
         val store = ConfigStore.get(context)
+        // The broadcast may be the first thing after a start with a damaged configuration. The admin password
+        // comes back with the managed configuration; until then every app could send one.
+        if (store.recovered != null) Provisioning.applyAll(context)
         val adminHash = store.config.global.adminPasswordHash
         if (adminHash != null) {
             val result = AdminGate.check(context, AdminGate.Source.BROADCAST, intent.getStringExtra(EXTRA_ADMIN_PASSWORD), adminHash)
@@ -42,9 +45,12 @@ class ConfigReceiver : BroadcastReceiver() {
             return
         }
         try {
-            val imported = store.import(ConfigJson.parse(json))
+            val parsed = ConfigJson.parseWithWarnings(json)
+            val imported = store.import(parsed.config)
             Provisioning.reportError(context, "INSTALL_CONFIG", null)
-            reply(Activity.RESULT_OK, "${imported.profiles.size} profile(s) installed")
+            Provisioning.reportWarnings(context, "INSTALL_CONFIG", parsed.warnings)
+            val warnings = if (parsed.warnings.isEmpty()) "" else "; warnings: ${parsed.warnings.joinToString("; ")}"
+            reply(Activity.RESULT_OK, "${imported.profiles.size} profile(s) installed$warnings")
         } catch (e: ConfigException) {
             reply(RESULT_INVALID, e.message ?: "Invalid configuration")
         }

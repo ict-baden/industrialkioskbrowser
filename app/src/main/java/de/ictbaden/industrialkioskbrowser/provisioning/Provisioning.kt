@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.RestrictionsManager
 import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
+import de.ictbaden.industrialkioskbrowser.BuildConfig
 import de.ictbaden.industrialkioskbrowser.config.ConfigException
 import de.ictbaden.industrialkioskbrowser.config.ConfigJson
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
@@ -19,7 +21,8 @@ import java.io.File
 /**
  * Applies configuration pushed by an EMM: Android managed configurations
  * (`res/xml/app_restrictions.xml`) and config files dropped into the app's external files
- * directory or Zebra's persistent `/enterprise/usr`. Each source is applied once per change.
+ * directory or Zebra's persistent `/enterprise/usr`. Each source is applied once per change – and once
+ * more by a newer version of the app when this one did not understand all of it ([isDue]).
  *
  * The managed configuration can only be written by the EMM and is trusted. Both folders are not:
  * the app folder (`Android/data/<package>/files/`) is writable by adb and, up to Android 10, by any
@@ -33,16 +36,47 @@ object Provisioning {
     private const val TAG = "Provisioning"
     private const val PREFS = "provisioning"
     private const val KEY_LAST_ERROR = "last_error"
+    private const val KEY_LAST_WARNINGS = "last_warnings"
+    private const val KEY_MANAGED = "managed"
+    private const val KEY_FILE_PREFIX = "file:"
+    private const val KEY_INCOMPLETE_PREFIX = "incomplete:"
 
-    fun applyAll(context: Context) {
-        applyManagedConfig(context)
-        applyFiles(context)
+    /** A file that is no JSON and was written to this recently may not be complete yet. */
+    private const val UNFINISHED_MS = 30_000L
+
+    /** Keys of `res/xml/app_restrictions.xml`, and the marker Android sets while the EMM has not sent any yet. */
+    private val MANAGED_KEYS = setOf("config_json", "start_url", "profile_name", "kiosk_mode", "admin_password", UserManager.KEY_RESTRICTIONS_PENDING)
+
+    /** [versionCode] is only passed by tests. */
+    fun applyAll(context: Context, versionCode: Int = BuildConfig.VERSION_CODE) {
+        val recovered = ConfigStore.get(context).recovered
+        if (recovered == ConfigStore.Recovery.DEFAULTS) forgetApplied(context)
+        applyManagedConfig(context, versionCode)
+        applyFiles(context, versionCode)
+        if (recovered != null) reportRecovery(context, recovered)
     }
 
     /** Only the configuration files; an unchanged file costs a `stat`, so an open session checks them regularly. */
-    fun applyFiles(context: Context) {
-        appFolderFile(context)?.let { applyConfigFile(context, it, enterprise = false) }
-        applyConfigFile(context, enterpriseFile, enterprise = true)
+    fun applyFiles(context: Context, versionCode: Int = BuildConfig.VERSION_CODE) {
+        appFolderFile(context)?.let { applyConfigFile(context, it, enterprise = false, versionCode) }
+        applyConfigFile(context, enterpriseFile, enterprise = true, versionCode)
+    }
+
+    /** The stored configuration is lost: every source counts as new again. */
+    private fun forgetApplied(context: Context) = prefs(context).edit {
+        prefs(context).all.keys
+            .filter { it == KEY_MANAGED || it.startsWith(KEY_FILE_PREFIX) || it.startsWith(KEY_INCOMPLETE_PREFIX) || it == KEY_LAST_ERROR }
+            .forEach(::remove)
+    }
+
+    private fun reportRecovery(context: Context, recovered: ConfigStore.Recovery) {
+        ConfigStore.get(context).recoveryHandled()
+        val message = when (recovered) {
+            ConfigStore.Recovery.BACKUP -> "Stored configuration was unreadable, its backup is used"
+            ConfigStore.Recovery.DEFAULTS -> "Stored configuration was unreadable and is lost; managed configuration and configuration files were applied again"
+        }
+        // An error of the sources that were just applied is the more important part.
+        prefs(context).edit { putString(KEY_LAST_ERROR, listOfNotNull(lastError(context), message).joinToString("\n")) }
     }
 
     fun appFolderFile(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, CONFIG_FILE_NAME) }
@@ -93,16 +127,50 @@ object Provisioning {
 
     fun lastError(context: Context): String? = prefs(context).getString(KEY_LAST_ERROR, null)
 
-    private fun applyManagedConfig(context: Context) {
+    /** What the app did not understand in the configuration applied last ([ConfigJson.Parsed]); shown in the settings. */
+    fun reportWarnings(context: Context, source: String, warnings: List<String>) = prefs(context).edit {
+        if (warnings.isEmpty()) remove(KEY_LAST_WARNINGS) else putString(KEY_LAST_WARNINGS, "$source:\n${warnings.joinToString("\n")}")
+    }
+
+    fun lastWarnings(context: Context): String? = prefs(context).getString(KEY_LAST_WARNINGS, null)
+
+    /**
+     * A source is applied when it changed. An unchanged one is applied again after an update of the app if the
+     * version that applied it refused it as invalid or did not know a field or value – otherwise a new setting
+     * would only work once the administrator changes something else, too. Anything else stays as it is, because
+     * the settings may have been changed on the device since.
+     */
+    private fun isDue(context: Context, key: String, fingerprint: String, versionCode: Int): Boolean {
+        val prefs = prefs(context)
+        if (fingerprint != prefs.getString(key, null)) return true
+        val incompleteIn = prefs.getInt(KEY_INCOMPLETE_PREFIX + key, versionCode)
+        return incompleteIn != versionCode
+    }
+
+    /** [incompleteIn]: the version of the app that did not understand all of it, `null` when it did. */
+    private fun remember(context: Context, key: String, fingerprint: String, incompleteIn: Int?) = prefs(context).edit {
+        putString(key, fingerprint)
+        if (incompleteIn == null) remove(KEY_INCOMPLETE_PREFIX + key) else putInt(KEY_INCOMPLETE_PREFIX + key, incompleteIn)
+    }
+
+    private fun applyManagedConfig(context: Context, versionCode: Int) {
         val restrictions = context.getSystemService(RestrictionsManager::class.java)?.applicationRestrictions ?: return
         val fingerprint = fingerprint(restrictions)
-        if (fingerprint == prefs(context).getString("managed", null)) return
+        if (!isDue(context, KEY_MANAGED, fingerprint, versionCode)) return
+        var incomplete = restrictions.keySet().any { it !in MANAGED_KEYS }
         runSource(context, "Managed Configuration") {
             val store = ConfigStore.get(context)
             val configJson = restrictions.getString("config_json")?.trim()
             val startUrl = restrictions.getString("start_url")?.trim()
             when {
-                !configJson.isNullOrEmpty() -> store.import(ConfigJson.parse(configJson))
+                !configJson.isNullOrEmpty() -> {
+                    val known = !incomplete
+                    incomplete = true // unless it can be read
+                    val parsed = ConfigJson.parseWithWarnings(configJson)
+                    incomplete = !known || parsed.unknown
+                    store.import(parsed.config)
+                    reportWarnings(context, "Managed Configuration", parsed.warnings)
+                }
                 !startUrl.isNullOrEmpty() -> {
                     if (!startUrl.startsWith("http://") && !startUrl.startsWith("https://")) {
                         throw ConfigException("start_url must start with http:// or https://")
@@ -122,50 +190,81 @@ object Provisioning {
                 store.update { it.copy(global = it.global.copy(adminPasswordHash = PasswordHasher.hash(password))) }
             }
         }
-        prefs(context).edit { putString("managed", fingerprint) }
+        remember(context, KEY_MANAGED, fingerprint, if (incomplete) versionCode else null)
     }
 
-    /** A refused file is only tried again when it changes, so it cannot use up the password attempts. */
-    private fun applyConfigFile(context: Context, file: File, enterprise: Boolean) {
+    /**
+     * A refused file is only tried again when it changes, so it cannot use up the password attempts.
+     *
+     * Other apps can read `/enterprise/usr` and, up to Android 10, the app folder. A file with a plain password
+     * is therefore deleted once it was read – also a refused one, which nobody would look after any more.
+     */
+    private fun applyConfigFile(context: Context, file: File, enterprise: Boolean, versionCode: Int) {
         if (!file.canRead()) return
         val fingerprint = "${file.lastModified()}:${file.length()}"
-        val key = "file:${file.path}"
-        if (fingerprint == prefs(context).getString(key, null)) return
+        val key = KEY_FILE_PREFIX + file.path
+        if (!isDue(context, key, fingerprint, versionCode)) return
+        if (fingerprint == prefs(context).getString(key, null) && ConfigStore.get(context).config.global.adminPasswordHash != null) {
+            // Only the app is newer. A file that is still there contains no plain admin password and would be
+            // refused as if someone had tried to change the configuration.
+            remember(context, key, fingerprint, incompleteIn = null)
+            return
+        }
         // While the gate is locked the file is not even checked; it is read again once the lock has expired.
         if (AdminGate.isLocked(context, AdminGate.Source.FILE)) {
             reportError(context, file.path, AdminGate.message(AdminGate.Result.LOCKED))
             return
         }
         var delete = false
-        runSource(context, file.path) {
+        var unfinished = false
+        var incomplete = false
+        val error = runSource(context, file.path) {
             // Before reading: a huge file would end in OutOfMemoryError, which is no rejected configuration but a
             // crash – on every start, because the fingerprint is only stored below.
             if (file.length() > ConfigJson.MAX_LENGTH) throw ConfigJson.tooLarge()
             val text = file.readText()
-            val imported = ConfigJson.parse(text)
+            // Before anything can fail.
+            val passwords = ConfigJson.passwordsIn(text)
+            unfinished = !passwords.isJson && System.currentTimeMillis() - file.lastModified() in 0 until UNFINISHED_MS
+            // A file with adminPasswordHash in /enterprise/usr is there to configure the app again after an
+            // enterprise reset (docs/deployment.md): it stays, a plain exit password in it is only pointed out.
+            val keep = enterprise && !passwords.admin && passwords.adminHash
+            delete = passwords.admin || (passwords.exit && !keep)
+            incomplete = true // unless it can be read
+            val parsed = ConfigJson.parseWithWarnings(text)
+            incomplete = parsed.unknown
+            val imported = parsed.config
             val store = ConfigStore.get(context)
             fileRefusal(context, text, enterprise)?.let { throw ConfigException(it) }
             // A file never replaces an admin password that is already set.
             val adminHash = store.config.global.adminPasswordHash ?: imported.global.adminPasswordHash
             store.import(imported.copy(global = imported.global.copy(adminPasswordHash = adminHash)))
-            // Other apps can read /enterprise/usr and, up to Android 10, the app folder: don't leave a plain password there.
-            delete = ConfigJson.plainAdminPassword(text) != null
+            val readable = if (passwords.exit && keep) listOf("global.exitPassword: other apps can read it in this file, use exitPasswordHash") else emptyList()
+            reportWarnings(context, file.path, parsed.warnings + readable)
         }
-        if (delete && file.delete()) {
-            Log.i(TAG, "Deleted ${file.path}, it contained the admin password in plain text")
+        // Still being written: deleting it now would lose it. The next check looks at it again.
+        if (unfinished) return
+        val deleted = delete && file.delete()
+        if (delete) Log.i(TAG, "${file.path} contained a password in plain text, deleted: $deleted")
+        if (deleted && error != null) {
+            reportError(context, file.path, "$error – the file was deleted, it contained a plain password")
+            // It has to be sent again, perhaps unchanged (once the right password is set on the device).
+            prefs(context).edit { remove(key).remove(KEY_INCOMPLETE_PREFIX + key) }
+            return
         }
-        prefs(context).edit { putString(key, fingerprint) }
+        remember(context, key, fingerprint, if (incomplete) versionCode else null)
     }
 
-    private fun runSource(context: Context, source: String, block: () -> Unit) {
-        try {
-            block()
-            prefs(context).edit { remove(KEY_LAST_ERROR) }
-            Log.i(TAG, "Applied configuration from $source")
-        } catch (e: Exception) {
-            Log.e(TAG, "Configuration from $source rejected", e)
-            prefs(context).edit { putString(KEY_LAST_ERROR, "$source: ${e.message}") }
-        }
+    /** Returns why [block] failed, `null` when it did not. */
+    private fun runSource(context: Context, source: String, block: () -> Unit): String? = try {
+        block()
+        prefs(context).edit { remove(KEY_LAST_ERROR) }
+        Log.i(TAG, "Applied configuration from $source")
+        null
+    } catch (e: Exception) {
+        Log.e(TAG, "Configuration from $source rejected", e)
+        reportError(context, source, e.message.orEmpty())
+        e.message.orEmpty()
     }
 
     private fun fingerprint(bundle: Bundle): String =

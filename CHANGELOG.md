@@ -17,6 +17,11 @@
   hosts separated by commas, so the restriction applies; any other type, and `profiles` or `injections` that are not
   arrays, are refused with the name of the field. A device that has already applied such a configuration keeps the open
   list until the configuration is changed or sent again; check the *Allowed hosts* of the profile.
+- **Refused configuration files do not leave the admin password behind.** A file with a plain `adminPassword` was only
+  deleted after a successful import; a refused one (invalid, wrong password) stayed readable for other apps.
+  **Behaviour change:** it is now deleted in both cases, also when only `exitPassword` is in plain text, and the error
+  in the settings says so. Files in `/enterprise/usr/` with `adminPasswordHash` still stay, for the time after an
+  enterprise reset. See [Deployment](docs/deployment.md#configuration-file).
 - **Forms forwarded to a host outside the allow list.** An allowed server that answers a form with HTTP 307 or 308 could
   bring up the page of any other host. The browser now replaces that page with the error page `IKB-0010`. The form data
   has already been sent by then, which the WebView gives no way to prevent ([Limitations](docs/limitations.md)).
@@ -24,6 +29,16 @@
 - **Camera without an allow list.** Once the app had the camera permission, every web page got the camera without a
   question when the profile had no `allowList`. **Behaviour change:** without a list only pages on the host of the start
   URL and its subdomains get it; add the host to the `allowList` when the page with the camera is somewhere else.
+
+### Added
+
+- **Notes on a configuration:** unknown fields (`allowlist` – "did you mean allowList?"), unknown values the default
+  stands in for, allow list entries that cannot be read and similar mistakes are listed in the import dialog, under
+  *Settings → Configuration → Notes on the last configuration* and in the result text of `INSTALL_CONFIG`. They name the
+  place, never the value.
+- **New settings from an unchanged configuration:** when the app did not understand all of a managed configuration or
+  configuration file, the next version applies it again. This works from 1.1.0 on, not for the update from 1.0.x. See
+  [After an update of the app](docs/deployment.md#after-an-update-of-the-app).
 
 ### Changed
 
@@ -38,6 +53,10 @@
   its configuration and came up with the demo profile, without admin password and kiosk lock. The dialogs now refuse
   both, nothing is saved that cannot be read again, and a device that is already in this state gets its configuration
   back with the update, unless it has been configured again since.
+- **Damaged configuration file:** when the stored configuration could not be read (an empty file, for example), the app
+  started with the demo profile and no password, and the managed configuration did not come back because it counted as
+  applied. The app now keeps a second copy, and when neither can be read it applies the managed configuration and the
+  configuration files again.
 - `scanner.data.replace`: a `with` that refers to a group that does not exist (`$2`), or ends in `$` or a backslash,
   crashed the app with every matching scan. The import refuses it; if a device has it already, the scan is discarded
   with a message (`IKB-0044`).

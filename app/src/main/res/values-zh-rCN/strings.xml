@@ -114,6 +114,7 @@
     <string name="import_barcode_summary">扫描包含 JSON 的二维码</string>
     <string name="import_barcode_message">请现在扫描配置条码（包含 JSON 的二维码）。</string>
     <string name="last_provisioning_error">上次部署错误</string>
+    <string name="last_configuration_notes">关于上次配置的提示</string>
     <string name="password_not_set">未设置</string>
     <string name="password_set">已设置</string>
     <string name="kiosk_mode">信息亭模式</string>

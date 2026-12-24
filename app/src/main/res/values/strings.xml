@@ -127,6 +127,7 @@
     <string name="import_barcode_summary">Scan a QR code containing JSON</string>
     <string name="import_barcode_message">Scan the configuration barcode (QR code containing JSON) now.</string>
     <string name="last_provisioning_error">Last provisioning error</string>
+    <string name="last_configuration_notes">Notes on the last configuration</string>
     <string name="password_not_set">Not set</string>
     <string name="password_set">Set</string>
     <string name="kiosk_mode">Kiosk mode</string>
