@@ -1,1 +1,7 @@
-New in the menu: “Clear cache”. It empties the browser cache and reloads the page; logins stay. This helps when devices still show old scripts after a web app update.
+New in 1.1.0:
+• Shared devices: after a time without use the session starts again, on request without sign-in and data
+• Error pages reload by themselves as soon as the server is back
+• Managed configuration: allow_list limits the simple mode to your hosts
+• Text recognition no longer sends usage statistics to Google
+• Fixes for scanning, kiosk, certificates and configuration
+Some things behave differently than before: see the changelog on GitHub.

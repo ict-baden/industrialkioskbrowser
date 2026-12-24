@@ -26,4 +26,17 @@ class StoreTextsTest {
             }
         }
     }
+
+    /** The CI checks this as well, but only after the release has been built and signed. */
+    @Test
+    fun `release notes for Play are within the limit`() {
+        val files = File("../play/whatsnew").listFiles { file -> file.name.startsWith("whatsnew-") }.orEmpty()
+        assertTrue("no release notes found", files.size >= 2)
+        for (file in files) {
+            val text = file.readText().trimEnd('\n')
+            assertTrue("${file.name} is empty", text.isNotBlank())
+            assertTrue("${file.name} has ${text.length} characters, limit 500", text.length <= 500)
+            assertTrue("${file.name} contains control characters", text.none { it.isISOControl() && it != '\n' })
+        }
+    }
 }

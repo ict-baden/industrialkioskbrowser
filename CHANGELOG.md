@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Version 1.1.0: a reset for devices several people share, error pages that reload by themselves and an allow list for the
+simple mode of the managed configuration, along with many fixes. The update keeps the configuration of the device. What
+behaves differently than in 1.0.1 is marked **Behaviour change** below; check these four first:
+
+- A server with a certificate of your own CA (`global.trustedCertificates`) is only accepted under the host names and IP
+  addresses in that certificate.
+- In a profile without `allowList` only pages on the host of the start URL and its subdomains get the camera.
+- After a connection error the page reloads by itself (`errorPages.autoRetry`).
+- After *Exit* a profile with `launchOnStartup` opens again with the next start of the app.
+
 ### Security
 
 - **Own CA: certificates only count for their own host.** With a company CA in `global.trustedCertificates` the

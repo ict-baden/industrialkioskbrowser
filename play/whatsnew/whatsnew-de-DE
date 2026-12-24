@@ -1,1 +1,7 @@
-Neu im Menü: „Cache leeren“. Der Punkt leert den Browser-Cache und lädt die Seite neu; Anmeldungen bleiben erhalten. Das hilft, wenn Geräte nach einem Update der Web-App noch alte Skripte zeigen.
+Neu in 1.1.0:
+• Geteilte Geräte: Nach einer Zeit ohne Bedienung beginnt die Sitzung neu, auf Wunsch ohne Anmeldung und Daten
+• Fehlerseiten laden von selbst neu, sobald der Server wieder antwortet
+• Managed Configuration: allow_list begrenzt den einfachen Modus auf Ihre Hosts
+• Die Texterkennung sendet keine Nutzungsstatistik mehr an Google
+• Korrekturen bei Scannen, Kiosk, Zertifikaten und Konfiguration
+Einiges verhält sich anders als bisher: siehe Changelog auf GitHub.
