@@ -325,6 +325,13 @@ class CameraScanActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * False for codes `scanner.data` drops. A replacement that cannot be applied (stored by 1.0.1 or older) does
+     * not decide here: the browser formats the code again and says what is wrong.
+     */
+    private fun isWanted(text: String, symbology: String?): Boolean =
+        runCatching { ScanFormatter.format(text, symbology, data) != null }.getOrDefault(true)
+
     /** Analyser thread: picks the code to take from one frame and decides whether it counts. */
     private fun analyse(image: ImageProxy) {
         val results = reader.read(image).filter { result ->
@@ -333,7 +340,7 @@ class CameraScanActivity : AppCompatActivity() {
                 (settings.minLength == 0 || text.length >= settings.minLength) &&
                 (settings.maxLength == 0 || text.length <= settings.maxLength) &&
                 // Codes the rules drop are ignored here, so the camera keeps looking.
-                (configImport || ScanFormatter.format(text, Symbologies.fromZxing(result.format.name), data) != null)
+                (configImport || isWanted(text, Symbologies.fromZxing(result.format.name)))
         }
         val (viewW, viewH) = viewSize
         val turned = image.imageInfo.rotationDegrees % 180 != 0
@@ -425,7 +432,7 @@ class CameraScanActivity : AppCompatActivity() {
             if (!frame.contains(AimGeometry.Point(viewBox.centerX, viewBox.centerY))) return@mapNotNull null
             val cleaned = OcrFilter.clean(raw, ocr.charset)
             // Lines the length, the pattern or the rules of scanner.data reject are not offered.
-            if (!OcrFilter.accepts(cleaned, ocr) || ScanFormatter.format(cleaned, Symbologies.OCR, data) == null) return@mapNotNull null
+            if (!OcrFilter.accepts(cleaned, ocr) || !isWanted(cleaned, Symbologies.OCR)) return@mapNotNull null
             cleaned to viewBox
         }
         when (ocr.mode) {

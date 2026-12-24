@@ -395,6 +395,7 @@
     <string name="scan_drop_timeout">the page was not ready in time</string>
     <string name="scan_drop_page_left">the page was left</string>
     <string name="scan_drop_closed">the session was closed</string>
+    <string name="scan_drop_format">the scan data settings cannot be applied</string>
     <plurals name="scan_pending">
         <item quantity="one">%d scan waiting</item>
         <item quantity="other">%d scans waiting</item>

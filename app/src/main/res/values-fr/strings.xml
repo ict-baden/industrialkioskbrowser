@@ -382,6 +382,7 @@
     <string name="scan_drop_timeout">la page n’était pas prête à temps</string>
     <string name="scan_drop_page_left">la page a été quittée</string>
     <string name="scan_drop_closed">la session a été fermée</string>
+    <string name="scan_drop_format">les réglages des données de scan ne peuvent pas être appliqués</string>
     <plurals name="scan_pending">
         <item quantity="one">%d scan en attente</item>
         <item quantity="many">%d scans en attente</item>

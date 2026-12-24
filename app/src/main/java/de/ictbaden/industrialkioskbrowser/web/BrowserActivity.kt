@@ -52,6 +52,7 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -631,7 +632,15 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     @VisibleForTesting
     internal fun onScan(raw: ScanResult) {
         // scanner.data: prefix, suffix, rules … – for every scanner, not only the camera.
-        val formatted = ScanFormatter.format(raw.data, Symbologies.of(raw.symbology), profile.scanner.data)
+        val formatted = try {
+            ScanFormatter.format(raw.data, Symbologies.of(raw.symbology), profile.scanner.data)
+        } catch (e: RuntimeException) {
+            // A replacement stored by 1.0.1 or older that cannot be applied (imports are checked since). Entering
+            // the code without it would book something else than the administrator wanted.
+            Log.w(TAG, "scanner.data cannot be applied", e)
+            scansDropped(listOf(raw), R.string.scan_drop_format, ErrorCodes.SCAN_FORMAT)
+            return
+        }
         if (formatted == null) {
             Log.i(TAG, "Scan dropped by scanner.data")
             return
@@ -706,13 +715,17 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private fun scansDropped(scans: List<ScanResult>, reason: ScanQueue.DropReason) {
         if (scans.isEmpty()) return
         Log.w(TAG, "${scans.size} scan(s) discarded: $reason")
-        sounds.play(profile.sounds.error)
         val (why, code) = when (reason) {
             ScanQueue.DropReason.FULL -> R.string.scan_drop_full to ErrorCodes.SCAN_QUEUE_FULL
             ScanQueue.DropReason.TIMEOUT -> R.string.scan_drop_timeout to ErrorCodes.SCAN_QUEUE_TIMEOUT
             ScanQueue.DropReason.PAGE_LEFT -> R.string.scan_drop_page_left to ErrorCodes.SCAN_QUEUE_PAGE_LEFT
             ScanQueue.DropReason.CLOSED -> R.string.scan_drop_closed to ErrorCodes.SCAN_QUEUE_CLOSED
         }
+        scansDropped(scans, why, code)
+    }
+
+    private fun scansDropped(scans: List<ScanResult>, @StringRes why: Int, code: String) {
+        sounds.play(profile.sounds.error)
         val text = if (scans.size == 1) {
             val value = scans.first().data.let { if (it.length > MAX_SHOWN_SCAN) it.take(MAX_SHOWN_SCAN - 1) + "…" else it }
             getString(R.string.scan_discarded_single, value, getString(why))

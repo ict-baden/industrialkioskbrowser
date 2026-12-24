@@ -27,6 +27,7 @@ object ErrorCodes {
     const val SCAN_QUEUE_TIMEOUT = "IKB-0041"
     const val SCAN_QUEUE_PAGE_LEFT = "IKB-0042"
     const val SCAN_QUEUE_CLOSED = "IKB-0043"
+    const val SCAN_FORMAT = "IKB-0044"
     const val PROVISIONING = "IKB-0100"
     const val IMPORT_INVALID = "IKB-0101"
     const val FILE_UNREADABLE = "IKB-0102"

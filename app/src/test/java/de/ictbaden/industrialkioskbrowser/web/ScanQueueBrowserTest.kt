@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ictbaden.industrialkioskbrowser.R
 import de.ictbaden.industrialkioskbrowser.config.AppConfig
 import de.ictbaden.industrialkioskbrowser.config.ConfigStore
+import de.ictbaden.industrialkioskbrowser.config.Replacement
+import de.ictbaden.industrialkioskbrowser.config.ScanDataSettings
 import de.ictbaden.industrialkioskbrowser.scanner.ScanResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,6 +141,23 @@ class ScanQueueBrowserTest {
         val expected = context.getString(R.string.scan_discarded_single, "LATE", context.getString(R.string.scan_drop_timeout))
         assertEquals(context.getString(R.string.message_with_code, expected, ErrorCodes.SCAN_QUEUE_TIMEOUT), ShadowToast.getTextOfLatestToast())
         assertEquals(0, activity.scansPending)
+    }
+
+    @Test
+    fun `a stored replacement that cannot be applied discards the scan with a message`() {
+        // An import of it is refused since 1.1.0; a device may still have it.
+        val data = ScanDataSettings(replace = listOf(Replacement("^0+", "\$2", regex = true)))
+        ConfigStore.get(context).update { config ->
+            config.copy(profiles = config.profiles.map { it.copy(scanner = it.scanner.copy(data = data)) })
+        }
+        val activity = openDemo().get()
+        activity.onScan(scan("0004711"))
+        val expected = context.getString(R.string.scan_discarded_single, "0004711", context.getString(R.string.scan_drop_format))
+        assertEquals(context.getString(R.string.message_with_code, expected, ErrorCodes.SCAN_FORMAT), ShadowToast.getTextOfLatestToast())
+        assertEquals(0, activity.scansPending)
+        // A code the replacement does not match is entered.
+        activity.onScan(scan("4711"))
+        assertEquals(1, activity.scansPending)
     }
 
     @Test

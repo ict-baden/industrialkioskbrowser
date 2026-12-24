@@ -372,6 +372,7 @@
     <string name="scan_drop_timeout">页面未能及时就绪</string>
     <string name="scan_drop_page_left">已离开页面</string>
     <string name="scan_drop_closed">会话已关闭</string>
+    <string name="scan_drop_format">无法应用扫描数据设置</string>
     <plurals name="scan_pending">
         <item quantity="other">%d 次扫描等待中</item>
     </plurals>

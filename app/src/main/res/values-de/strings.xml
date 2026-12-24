@@ -378,6 +378,7 @@
     <string name="scan_drop_timeout">die Seite war nicht rechtzeitig bereit</string>
     <string name="scan_drop_page_left">die Seite wurde verlassen</string>
     <string name="scan_drop_closed">die Sitzung wurde beendet</string>
+    <string name="scan_drop_format">die Einstellungen für die Scan-Daten lassen sich nicht anwenden</string>
     <plurals name="scan_pending">
         <item quantity="one">%d Scan wartet</item>
         <item quantity="other">%d Scans warten</item>
