@@ -3,9 +3,10 @@ package de.ictbaden.industrialkioskbrowser.web
 import de.ictbaden.industrialkioskbrowser.config.Profile
 
 /**
- * Decides whether the sign-in dialog for HTTP authentication may be shown. The WebView asks for
- * every resource, also for an image or a frame from a host the profile could never open – a page
- * could use that to ask the person at the device for the credentials of another system.
+ * Decides whether a host may ask for a sign-in: the dialog for HTTP authentication or the choice of a
+ * client certificate. The WebView asks for every resource, also for an image or a frame from a host the
+ * profile could never open – a page could use that to ask the person at the device for the credentials
+ * of another system, or bring up the certificate dialog of Android in the middle of the work.
  */
 object HttpAuthPolicy {
     /**

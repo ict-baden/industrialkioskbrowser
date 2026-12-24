@@ -39,8 +39,8 @@ These are deliberate, because many warehouse and production web apps run in an i
   the start URL. Set an allow list on kiosk devices.
 - **The allow list applies to the page, not to what the page embeds.** Images, scripts and frames
   from other hosts are loaded. They cannot open the sign-in dialog for HTTP authentication, though:
-  with an allow list only allowed hosts may ask for a user name and password. Without one every
-  embedded host can – check the host name the dialog shows.
+  with an allow list only allowed hosts may ask for a user name and password or, since 1.1.0, for a
+  client certificate. Without one every embedded host can – check the host name the dialog shows.
 - **A form that an allowed server forwards to another host has been sent when the app notices.** The
   WebView follows an answer with HTTP 307 or 308 to a form (POST) without asking. The app replaces the
   page of the other host with the error page `IKB-0010`, but that host has received the form data. The

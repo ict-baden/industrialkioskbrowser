@@ -184,4 +184,7 @@ adb shell am broadcast -a de.ictbaden.industrialkioskbrowser.action.BARCODE \
   -p de.ictbaden.industrialkioskbrowser --es data 4006381333931 --es symbology EAN13
 ```
 
-Remote debugging with Chrome DevTools (`chrome://inspect`) is enabled in debug builds.
+Remote debugging with Chrome DevTools (`chrome://inspect`) is enabled in debug builds. Release builds do not
+write `console.log` and errors of a page to Logcat (since 1.1.0), because they can contain scans or tokens; use a
+debug build to look for a problem, or let the page send its messages to your own server. Messages of a service
+worker still end up there, the WebView gives the app no say in them.

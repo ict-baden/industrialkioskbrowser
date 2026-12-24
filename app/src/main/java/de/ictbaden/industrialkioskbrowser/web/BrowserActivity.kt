@@ -30,6 +30,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ClientCertRequest
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.HttpAuthHandler
@@ -1080,7 +1081,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
             val verdict = configuredTrust(error)
             if (verdict == CustomTrust.Verdict.TRUSTED) {
-                Log.i(TAG, "Certificate of ${error.url} accepted by global.trustedCertificates")
+                Log.i(TAG, "Certificate of ${UrlPolicy.hostOf(error.url)} accepted by global.trustedCertificates")
                 handler.proceed()
                 return
             }
@@ -1120,8 +1121,14 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             }
         }
 
-        override fun onReceivedClientCertRequest(view: WebView, request: ClientCertRequest) =
-            chooseClientCertificate(request)
+        override fun onReceivedClientCertRequest(view: WebView, request: ClientCertRequest) {
+            if (HttpAuthPolicy.mayAsk(request.host, profile)) {
+                chooseClientCertificate(request)
+            } else {
+                Log.w(TAG, "Client certificate request of a host outside the allow list refused")
+                request.cancel()
+            }
+        }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.e(TAG, "WebView renderer gone (crash=${detail.didCrash()}), restarting session")
@@ -1140,6 +1147,9 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         override fun onReceivedTitle(view: WebView, title: String?) {
             if (!title.isNullOrBlank()) titleView.text = title
         }
+
+        /** `true`: done with it. Otherwise the WebView writes the message to Logcat, with whatever a page logs. */
+        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = !BuildConfig.DEBUG
 
         override fun onShowFileChooser(
             webView: WebView,

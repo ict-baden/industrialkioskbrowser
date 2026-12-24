@@ -50,7 +50,8 @@ A web page can use the camera only on a host of the `allowList` or, without a li
 URL and its subdomains. Android asks once for the app, not for each page. The pictures then go to that web
 app, not through ICT Baden.
 
-Nothing else from the app itself. Debug builds additionally allow remote debugging with Chrome DevTools over USB.
+Nothing else from the app itself. Debug builds additionally allow remote debugging with Chrome DevTools over USB
+and write the console messages of the pages to the system log (Logcat); release builds do neither (since 1.1.0).
 
 ## Text recognition (ML Kit)
 

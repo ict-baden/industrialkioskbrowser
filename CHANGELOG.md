@@ -33,6 +33,12 @@
   (Cache Storage) on the device, with everything an offline-capable web app keeps there. With both switches on they are
   deleted, too, if the Android System WebView is version 133 or newer; older versions cannot do it
   ([Limitations](docs/limitations.md)). With `clearCookiesOnStart` the start page now waits until the cookies are gone.
+- **Client certificates only for allowed hosts.** An image or frame of any host could bring up the certificate dialog
+  of Android. **Behaviour change:** with an `allowList` only its hosts and the one of the start URL may ask, as for the
+  sign-in dialog. Add the host if an embedded service needs a client certificate.
+- **System log (Logcat):** release builds no longer write the console messages of the pages there, which can contain
+  scans or tokens, nor the full address of a page with a certificate from `global.trustedCertificates`. Messages of
+  service workers still appear, the app has no say in them.
 
 ### Added
 

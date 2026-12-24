@@ -97,7 +97,10 @@ trusted through `global.trustedCertificates`, and since 1.1.0 only for the host 
 origin rules from the allow list (foreign iframes and redirect targets get no bridge), scan data
 quoted with `JSONObject.quote` (also U+2028/2029), `ConfigReceiver` checks the password before
 parsing, PBKDF2-HMAC-SHA256 with 16-byte salt, 60,000 iterations, constant-time compare,
-`allowBackup="false"` with full extraction exclusions, no scan data or page URLs in Logcat,
+`allowBackup="false"` with full extraction exclusions, no scan data or page URLs in Logcat from the app's
+own messages (the address of a page with a certificate from `global.trustedCertificates`, and the console
+messages of the pages, which the WebView writes itself, were still there up to 1.0.1; both are gone since 1.1.0,
+except for messages of service workers, which the app cannot hold back),
 receivers and polling serialised on the main thread, no static context leaks, release builds
 without WebView debugging, no secrets or customer names in the repository.
 

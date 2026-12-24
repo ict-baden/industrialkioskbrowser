@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowSslErrorHandler
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
@@ -85,6 +86,18 @@ class CertificateErrorTest {
         assertFalse(shown.data.contains("logo.png"))
         client.shouldOverrideUrlLoading(webView, request(StatusPage.RETRY_URL, mainFrame = true))
         assertEquals(PAGE, shadowOf(webView).lastLoadedUrl)
+    }
+
+    @Test
+    fun `the address of a page never gets into the system log`() {
+        openWithCompanyCa()
+        ShadowLog.clear()
+        assertTrue(sslError("https://intranet.example/orders/4711?token=x", SslError.SSL_UNTRUSTED, leaf).wasProceedCalled())
+        assertTrue(ShadowLog.getLogs().any { "intranet.example" in it.msg.orEmpty() })
+        sslError("https://cdn.example.org/orders/4711?token=x")
+        client.shouldOverrideUrlLoading(webView, request("https://sso.example.org/orders/4711?token=x", mainFrame = true))
+        sslError("https://sso.example.org/orders/4711?token=x")
+        assertEquals(emptyList<String>(), ShadowLog.getLogs().map { it.msg.orEmpty() }.filter { "4711" in it })
     }
 
     @Test
