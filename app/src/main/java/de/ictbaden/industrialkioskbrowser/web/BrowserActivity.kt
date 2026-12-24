@@ -87,7 +87,6 @@ import de.ictbaden.industrialkioskbrowser.scanner.ScanEngineDetector
 import de.ictbaden.industrialkioskbrowser.scanner.ScanFormatter
 import de.ictbaden.industrialkioskbrowser.scanner.ScanResult
 import de.ictbaden.industrialkioskbrowser.scanner.ScannerManager
-import de.ictbaden.industrialkioskbrowser.scanner.Symbologies
 import de.ictbaden.industrialkioskbrowser.ui.ActionSheet
 import de.ictbaden.industrialkioskbrowser.ui.AppLanguage
 import de.ictbaden.industrialkioskbrowser.ui.Brand
@@ -633,7 +632,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     internal fun onScan(raw: ScanResult) {
         // scanner.data: prefix, suffix, rules … – for every scanner, not only the camera.
         val formatted = try {
-            ScanFormatter.format(raw.data, Symbologies.of(raw.symbology), profile.scanner.data)
+            ScanFormatter.format(raw.data, raw.canonicalSymbology, profile.scanner.data)
         } catch (e: RuntimeException) {
             // A replacement stored by 1.0.1 or older that cannot be applied (imports are checked since). Entering
             // the code without it would book something else than the administrator wanted.

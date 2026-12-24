@@ -13,7 +13,7 @@
 | What | Status |
 |---|---|
 | Zebra devices with DataWedge | Supported through the DataWedge intent API |
-| Honeywell (Data Collection Service) | **Untested on hardware** – implemented from the documented intent API |
+| Honeywell (Data Collection Service) | **Untested on hardware** – implemented from the documented intent API, the barcode types from the symbology chart of the Honeywell user guides |
 | Other Android devices | Run as a plain kiosk browser; scans only from a scanner app that sends the generic broadcast |
 | SOTI MobiControl, Intune, Workspace ONE | Managed configuration follows the Android standard; not tested against each EMM |
 | Android 8–10 | Only in unit tests (Robolectric), not on a device |

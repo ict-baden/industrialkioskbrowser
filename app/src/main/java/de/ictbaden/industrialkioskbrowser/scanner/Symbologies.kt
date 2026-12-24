@@ -129,13 +129,82 @@ object Symbologies {
     }
 
     /**
-     * Canonical name of a scan, whatever its source reported: a canonical name, a zxing-cpp format
-     * (camera) or a DataWedge label type (Zebra, generic intent).
+     * AIM symbology identifier (ISO/IEC 15424: `]`, a letter – case matters – and a modifier). One identifier covers
+     * EAN-13, UPC-A and UPC-E, and one the whole GS1 DataBar family; there the length of [data] decides, `null` when
+     * it does not fit either.
      */
-    fun of(symbology: String?): String? {
+    fun fromAimId(aimId: String?, data: String?): String? {
+        val id = aimId?.trim() ?: return null
+        if (id.length < 2 || id[0] != ']') return null
+        val modifier = id.getOrNull(2)
+        val length = data?.trim()?.length ?: 0
+        return when (id[1]) {
+            'A' -> "code39"
+            'C' -> "code128"
+            'E' -> when (modifier) {
+                '0' -> when (length) {
+                    13 -> "ean13"
+                    12 -> "upca"
+                    in 6..8 -> "upce"
+                    else -> null
+                }
+                '3' -> when (length) { // with an add-on of 2 or 5 digits
+                    15, 18 -> "ean13"
+                    14, 17 -> "upca"
+                    else -> null
+                }
+                '4' -> "ean8"
+                else -> null
+            }
+            'F' -> "codabar"
+            'G' -> "code93"
+            'I' -> "itf"
+            'L' -> if (modifier in '3'..'5') "micropdf417" else "pdf417"
+            'Q' -> "qr"
+            'U' -> "maxicode"
+            'd' -> "datamatrix"
+            // Omnidirectional and Limited hold one GTIN, with or without its application identifier 01.
+            'e' -> if (modifier != '0') null else if (length == 14 || length == 16) "databar" else "databarexpanded"
+            'z' -> "aztec"
+            else -> null
+        }
+    }
+
+    /**
+     * Honeywell code identifier (one letter, case matters), as in the symbology chart of the Honeywell user guides,
+     * for example Xenon/Granit, appendix A. Unlike the AIM identifier it tells EAN-13, UPC-A and UPC-E apart.
+     * Only for scans of [HoneywellScanner]: other scanners use the same letters for other codes.
+     */
+    fun fromHoneywell(codeId: String?): String? = when (codeId?.trim()) {
+        "a" -> "codabar"
+        "b", "<" -> "code39" // "<" is Code 32 (PARAF), printed as Code 39
+        "i" -> "code93"
+        "j", "I" -> "code128" // "I" is GS1-128
+        "d" -> "ean13"
+        "D" -> "ean8"
+        "c" -> "upca"
+        "E" -> "upce"
+        "e" -> "itf"
+        "y" -> "databar"
+        "{" -> "databarlimited"
+        "}" -> "databarexpanded"
+        "r" -> "pdf417"
+        "R" -> "micropdf417"
+        "s" -> "qr"
+        "w" -> "datamatrix"
+        "x" -> "maxicode"
+        "z" -> "aztec"
+        else -> null
+    }
+
+    /**
+     * Canonical name of a scan, whatever its source reported: a canonical name, a zxing-cpp format
+     * (camera), a DataWedge label type (Zebra, generic intent) or an AIM identifier, for which [data] is needed, too.
+     */
+    fun of(symbology: String?, data: String? = null): String? {
         symbology ?: return null
         val lower = symbology.lowercase()
         if (isKnown(lower)) return lower
-        return fromZxing(symbology) ?: fromDataWedge(symbology)
+        return fromZxing(symbology) ?: fromDataWedge(symbology) ?: fromAimId(symbology, data)
     }
 }

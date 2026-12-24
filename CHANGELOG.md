@@ -64,6 +64,10 @@
   JavaScript does not know. A leading `(?i)` now works, and an injection that fails is only skipped itself.
 - **Scans in number and email fields** were appended to the content even when all of it was selected (`12345` became
   `1234567890`), and the next scan then waited until it was discarded. They replace it now, as in text fields.
+- **Honeywell: rules by barcode type** (`scanner.data.rules[].symbologies`) never matched, and "EAN-13 only" discarded
+  every scan. The type is now read from the identifiers of the Honeywell service. **Behaviour change:** rules that had no
+  effect on these devices so far apply now. Written from the Honeywell documentation, not yet tested on a device. The
+  generic broadcast understands AIM identifiers (`]E0`, `]C1`) as well.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
   `{`, `}`, `[` or `]`.
 

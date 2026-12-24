@@ -25,7 +25,9 @@ class HoneywellScanner(private val context: Context) : BarcodeScanner {
                 if (intent.action != resultAction) return
                 val data = intent.getStringExtra("data") ?: return
                 triggerActive = false
-                onScan(ScanResult(data, intent.getStringExtra("aimId") ?: intent.getStringExtra("codeId"), name))
+                val aimId = intent.getStringExtra("aimId")
+                val codeId = intent.getStringExtra("codeId")
+                onScan(ScanResult(data, aimId ?: codeId, name, type = Symbologies.fromHoneywell(codeId)))
             }
         }
         ContextCompat.registerReceiver(context, scanReceiver, IntentFilter(resultAction), ContextCompat.RECEIVER_EXPORTED)

@@ -2,10 +2,16 @@ package de.ictbaden.industrialkioskbrowser.scanner
 
 data class ScanResult(
     val data: String,
+    /** As the source reported it; the page gets it unchanged. */
     val symbology: String?,
     val source: String,
     val timestamp: Long = System.currentTimeMillis(),
-)
+    /** Canonical name ([Symbologies]) when the source knows more than [symbology] says, see [canonicalSymbology]. */
+    val type: String? = null,
+) {
+    /** What the rules of `scanner.data` compare, `null` when unknown. */
+    val canonicalSymbology: String? get() = type ?: Symbologies.of(symbology, data)
+}
 
 /** A vendor scanner integration. All calls happen on the main thread. */
 interface BarcodeScanner {

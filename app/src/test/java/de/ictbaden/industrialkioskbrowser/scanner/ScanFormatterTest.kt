@@ -73,6 +73,15 @@ class ScanFormatterTest {
     }
 
     @Test
+    fun `drop everything but EAN-13 with the aim identifiers of a scan`() {
+        val settings = ScanDataSettings(rules = listOf(ScanRule(symbologies = listOf("ean13"))), unmatched = RuleAction.DROP)
+        fun format(text: String, aimId: String) = ScanResult(text, aimId, "test").let { ScanFormatter.format(it.data, it.canonicalSymbology, settings) }
+        assertEquals("4006381333931", format("4006381333931", "]E0"))
+        assertNull(format("4006381333931", "]C0"))
+        assertNull(format("036000291452", "]E0"))
+    }
+
+    @Test
     fun `first matching rule wins and drop rules drop`() {
         val settings = ScanDataSettings(
             prefix = "D:",

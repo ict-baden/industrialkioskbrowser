@@ -64,6 +64,48 @@ class SymbologiesTest {
     }
 
     @Test
+    fun `aim identifiers map to canonical names`() {
+        val expected = mapOf(
+            "]A0" to "code39", "]C0" to "code128", "]C1" to "code128", "]E4" to "ean8", "]F0" to "codabar", "]G0" to "code93",
+            "]I1" to "itf", "]L0" to "pdf417", "]L4" to "micropdf417", "]Q1" to "qr", "]Q3" to "qr", "]U0" to "maxicode",
+            "]d1" to "datamatrix", "]d2" to "datamatrix", "]z0" to "aztec",
+            // MSI, telepen, Code 11, composite, "other": no canonical name.
+            "]M0" to null, "]B0" to null, "]H3" to null, "]e1" to null, "]X0" to null, "]" to null, "E0" to null, "" to null,
+        )
+        for ((id, name) in expected) assertEquals(id, name, Symbologies.of(id, "12345678"))
+        // Upper and lower case are different symbologies: ]E4 is EAN-8, ]e0 GS1 DataBar.
+        assertEquals("databar", Symbologies.of("]e0", "0104006381333931"))
+        assertEquals("databar", Symbologies.of("]e0", "04006381333931"))
+        assertEquals("databarexpanded", Symbologies.of("]e0", "01040063813339311726123110ABC"))
+    }
+
+    @Test
+    fun `one aim identifier for ean and upc is told apart by the length`() {
+        assertEquals("ean13", Symbologies.of("]E0", "4006381333931"))
+        assertEquals("ean13", Symbologies.of("]E0", "4006381333931\r\n"))
+        assertEquals("upca", Symbologies.of("]E0", "036000291452"))
+        assertEquals("upce", Symbologies.of("]E0", "01234565"))
+        assertEquals("ean13", Symbologies.of("]E3", "400638133393112345"))
+        assertEquals("upca", Symbologies.of("]E3", "03600029145212"))
+        assertNull(Symbologies.of("]E0", "123"))
+        assertNull(Symbologies.of("]E0"))
+        assertNull(Symbologies.of("]E1", "12"))
+    }
+
+    @Test
+    fun `honeywell code identifiers depend on upper and lower case`() {
+        val expected = mapOf(
+            "d" to "ean13", "D" to "ean8", "c" to "upca", "E" to "upce", "e" to "itf", "j" to "code128", "I" to "code128",
+            "i" to "code93", "b" to "code39", "a" to "codabar", "w" to "datamatrix", "s" to "qr", "r" to "pdf417",
+            "R" to "micropdf417", "y" to "databar", "{" to "databarlimited", "}" to "databarexpanded", "z" to "aztec", "x" to "maxicode",
+            "g" to null, "h" to null, "" to null, null to null,
+        )
+        for ((id, name) in expected) assertEquals(id, name, Symbologies.fromHoneywell(id))
+        // Only for Honeywell: other scanner apps send other letters.
+        assertNull(Symbologies.of("d", "4006381333931"))
+    }
+
+    @Test
     fun `of accepts every source`() {
         assertEquals("ean13", Symbologies.of("ean13"))
         assertEquals("ean13", Symbologies.of("EAN_13"))
