@@ -82,6 +82,7 @@
     <string name="error_cert_invalid">Das Zertifikat ist ungültig.</string>
     <string name="error_cert_message">%1$s Vertrauenswürdige Zertifikate werden als Zertifizierungsstelle über das MDM installiert.</string>
     <string name="error_retry">Erneut versuchen</string>
+    <string name="error_auto_retry">Die Seite lädt von selbst neu, sobald der Server wieder verfügbar ist.</string>
     <string name="error_code">Fehlercode: %1$s</string>
 
     <string name="section_profiles">Profile</string>
@@ -237,6 +238,8 @@
     <string name="sound_invalid">Unbekannter Ton oder keine Ressource mit diesem Namen</string>
     <string name="section_error_pages">Fehlerseiten und Seitenanpassungen</string>
     <string name="show_http_errors">Eigene Seite bei Serverfehlern (4xx/5xx)</string>
+    <string name="auto_retry">Automatisch neu laden</string>
+    <string name="auto_retry_summary">Nach einem Verbindungsfehler, sobald der Server wieder verfügbar ist</string>
     <string name="error_template">Vorlage der Fehlerseite</string>
     <string name="template_custom">Eigene Vorlage</string>
     <string name="template_default">Standard</string>

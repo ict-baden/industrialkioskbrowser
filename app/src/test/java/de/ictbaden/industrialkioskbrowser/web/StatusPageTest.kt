@@ -9,7 +9,7 @@ class StatusPageTest {
     @Test
     fun `placeholders are filled case-insensitively and escaped`() {
         val html = StatusPage.fill(
-            "<title>{{title}}</title><p>{{Message}}</p><a>{{URL}}</a><i style=\"color:{{color}}\">",
+            "<title>{{title}}</title><p>{{Message}}{{auto}}</p><a>{{URL}}</a><i style=\"color:{{color}}\">",
             title = "Error \$1 <b>",
             message = "a & b",
             url = "http://x/?q=\"'",

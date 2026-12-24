@@ -93,6 +93,7 @@ import de.ictbaden.industrialkioskbrowser.ui.AppLanguage
 import de.ictbaden.industrialkioskbrowser.ui.Brand
 import de.ictbaden.industrialkioskbrowser.ui.Dialogs
 import de.ictbaden.industrialkioskbrowser.ui.MainActivity
+import de.ictbaden.industrialkioskbrowser.web.NetworkRetry.Reload
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -155,8 +156,14 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private var clearing = false
     private val backPresses = BackPressCounter(BACK_PRESSES_FOR_MENU, BACK_PRESSES_WINDOW_MS, SystemClock::uptimeMillis)
 
-    /** The error page on screen says "no connection" (not a certificate or HTTP error): worth another try when the network returns. */
-    private var failedByNetwork = false
+    /** Loads the page behind a connection error page again without being asked. */
+    private val pageRetry = ErrorPageRetry(
+        object : ErrorPageRetry.Host {
+            override fun retryUrl() = failedUrl?.takeIf { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && statusPageShown() }
+
+            override fun load(url: String) = webView.loadUrl(url)
+        },
+    )
 
     /** Address of the main-frame navigation the WebView last started; written from the WebView's IO thread too. */
     @Volatile
@@ -219,28 +226,13 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /**
-     * Loads the page again when the network comes back while a "no connection" error page is shown –
-     * a device that is only used with the scanner has nobody to tap "Try again". Registered while
-     * the browser is in front. Android also reports the network that is already there when the
-     * callback is registered, so returning to the app tries once as well.
-     */
+    /** Registered while the browser is in front; called on a background thread. */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            mainHandler.removeCallbacks(networkRetry)
-            // A moment for DHCP and DNS; the callback runs on a background thread.
-            mainHandler.postDelayed(networkRetry, NETWORK_RETRY_DELAY_MS)
+            mainHandler.post(pageRetry::networkAvailable)
         }
     }
-    private val networkRetry = Runnable {
-        val url = failedUrl
-        if (url != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-            NetworkRetry.shouldRetry(failedByNetwork, url, webView.url)
-        ) {
-            Log.i(TAG, "Network is available again, loading the page once more")
-            webView.loadUrl(url)
-        }
-    }
+
     // Only while in front: a paused session checks in onResume, a restart from the background would push it to the front.
     private val configCheck = Runnable { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) restartIfConfigChanged() }
 
@@ -394,10 +386,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         )
         ConfigStore.get(this).addListener(configListener)
         runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback) }
-            .onFailure { Log.w(TAG, "No network callback, the error page will not reload by itself", it) }
+            .onFailure { Log.w(TAG, "No network callback, an error page does not notice a new network", it) }
         Provisioning.applyAll(this)
         if (restartIfConfigChanged()) return
         mainHandler.postDelayed(fileCheck, Provisioning.FILE_CHECK_INTERVAL_MS)
+        pageRetry.resumed()
         webView.onResume()
         scanner.start()
         if (profile.scanner.enabled) nfc.start(profile.scanner.nfc)
@@ -410,7 +403,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         mainHandler.removeCallbacks(configCheck)
         mainHandler.removeCallbacks(fileCheck)
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
-        mainHandler.removeCallbacks(networkRetry)
+        pageRetry.paused()
         scanner.stop()
         nfc.stop()
         webView.onPause()
@@ -618,6 +611,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private fun loadStart() {
         if (clearing) return
         failedUrl = null
+        pageRetry.stop()
         webView.loadUrl(profile.startUrl)
     }
 
@@ -627,7 +621,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     }
 
     /** Without a known address (a session of an older version was restored) it starts over. */
-    private fun loadFailedPage() = failedUrl?.let(webView::loadUrl) ?: loadStart()
+    private fun loadFailedPage() {
+        val url = failedUrl ?: return loadStart()
+        pageRetry.asked()
+        webView.loadUrl(url)
+    }
 
     /** Switches the scanner and holds back what still waits: nothing is typed into a page that does not want scans. */
     private fun updateScannerState() {
@@ -886,12 +884,15 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
     // endregion
 
-    private fun showStatus(title: String, message: String, url: String?, code: String, network: Boolean = false) {
+    /** [reload]: when the page is loaded again without being asked; `errorPages.autoRetry` limits it. */
+    private fun showStatus(title: String, message: String, url: String?, code: String, reload: Reload = Reload.NEVER) {
         failedUrl = url
-        failedByNetwork = network
-        sounds.play(profile.sounds.error)
+        if (!pageRetry.loading) sounds.play(profile.sounds.error)
+        val untilItAnswers = reload == Reload.WHEN_SERVER_ANSWERS && profile.errorPages.autoRetry
+        pageRetry.failed(if (untilItAnswers || reload == Reload.NEVER) reload else Reload.WHEN_NETWORK_RETURNS)
         val html = StatusPage.render(
             this, config.content(profile.errorPages.template), title, message, url, "#%06X".format(0xFFFFFF and brandColor), code,
+            auto = if (untilItAnswers) getString(R.string.error_auto_retry) else "",
         )
         // History entry under BASE_URL, so back navigation recognises and skips it.
         webView.loadDataWithBaseURL(StatusPage.BASE_URL, html, "text/html", "utf-8", StatusPage.BASE_URL)
@@ -979,7 +980,12 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             if (request.isForMainFrame && web) navigationUrl = request.url.toString()
             // The earliest sign of a new page (a form sent with Enter, too): onPageStarted only follows
             // once the server has answered. Called on a background thread.
-            if (request.isForMainFrame) view.post { scanQueue.navigationRequested() }
+            if (request.isForMainFrame) {
+                view.post {
+                    scanQueue.navigationRequested()
+                    if (web) leavesErrorPage(request.url.toString())
+                }
+            }
             return assetLoader.shouldInterceptRequest(request.url)
         }
 
@@ -997,6 +1003,11 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             }
             blocked(request.url)
             return true
+        }
+
+        /** "Back" or a link in an own template: the page it leads to may be slow, and the one that failed must not get in its way. */
+        private fun leavesErrorPage(url: String) {
+            if (!pageRetry.loading && url.substringBefore('#') != failedUrl?.substringBefore('#')) pageRetry.stop()
         }
 
         private fun blocked(url: Uri) {
@@ -1042,6 +1053,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
 
         override fun onPageFinished(view: WebView, url: String) {
             progress.isVisible = false
+            pageRetry.pageFinished()
             if (isForeign(url)) return // on the way out, no injections for it
             titleView.text = view.title?.takeIf { it.isNotBlank() && !it.startsWith("data:") } ?: url
             updateNavigation()
@@ -1070,13 +1082,16 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             // The WebView's technical reason (net::ERR_…) stays untranslated, in brackets.
             val detail = error.description?.toString()?.takeIf { it.isNotBlank() }
             val text = detail?.let { getString(R.string.message_with_code, getString(message), it) } ?: getString(message)
-            // Everything but a failed TLS handshake can be gone once the network is back.
-            showStatus(getString(title), text, request.url.toString(), code, network = error.errorCode != ERROR_FAILED_SSL_HANDSHAKE)
+            showStatus(getString(title), text, request.url.toString(), code, NetworkRetry.afterError(error.errorCode))
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-            if (!profile.errorPages.showHttpErrors || !request.isForMainFrame || errorResponse.statusCode < 400) return
+            if (!request.isForMainFrame || errorResponse.statusCode < 400) return
             if (isForeign(request.url.toString())) return
+            // After a restart a server often takes connections before its application is there. Nobody asked for
+            // this answer, so the error page stays and goes on trying, also without showHttpErrors.
+            val startingUp = pageRetry.loading && NetworkRetry.isStartingUp(errorResponse.statusCode)
+            if (!profile.errorPages.showHttpErrors && !startingUp) return
             val reason = errorResponse.reasonPhrase?.takeIf { it.isNotBlank() }
             val message = getString(R.string.error_http_message)
             showStatus(
@@ -1084,6 +1099,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
                 reason?.let { getString(R.string.message_with_code, message, it) } ?: message,
                 request.url.toString(),
                 ErrorCodes.HTTP_ERROR,
+                if (startingUp) Reload.WHEN_SERVER_ANSWERS else Reload.NEVER,
             )
         }
 
@@ -1209,7 +1225,6 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         /** "Back" this often within this time opens the menu, whatever the page does with it. */
         private const val BACK_PRESSES_FOR_MENU = 5
         private const val BACK_PRESSES_WINDOW_MS = 3_000L
-        private const val NETWORK_RETRY_DELAY_MS = 1_500L
         private const val KEY_DELAY_MS = 50L
         private const val DOCUMENT_POLL_MS = 100L
         private const val MAX_SHOWN_SCAN = 40

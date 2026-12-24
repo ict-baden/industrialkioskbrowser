@@ -371,6 +371,8 @@ data class ErrorPageSettings(
     val template: String? = null,
     /** Also replace server error pages (HTTP 4xx/5xx of the main document). */
     val showHttpErrors: Boolean = false,
+    /** After a connection error: load the page again by itself as soon as the server answers. */
+    val autoRetry: Boolean = true,
 )
 
 data class SoundSettings(

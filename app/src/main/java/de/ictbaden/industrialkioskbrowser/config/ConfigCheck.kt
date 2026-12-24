@@ -282,7 +282,7 @@ internal object ConfigCheck {
             "longPressDigitsAsF" to FLAG,
         ),
         "injections" to list(INJECTION),
-        "errorPages" to section("template" to ANY, "showHttpErrors" to FLAG),
+        "errorPages" to section("template" to ANY, "showHttpErrors" to FLAG, "autoRetry" to FLAG),
         "sounds" to section("scanOk" to SOUND, "error" to SOUND),
         "kiosk" to section(
             "hideToolbar" to FLAG,

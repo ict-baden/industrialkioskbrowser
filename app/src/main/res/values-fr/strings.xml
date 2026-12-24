@@ -83,6 +83,7 @@
     <string name="error_cert_invalid">Le certificat n\'est pas valide.</string>
     <string name="error_cert_message">%1$s Les certificats de confiance sont installés comme autorité de certification via le MDM.</string>
     <string name="error_retry">Réessayer</string>
+    <string name="error_auto_retry">La page se rechargera d’elle-même dès que le serveur sera de nouveau disponible.</string>
     <string name="error_code">Code d\'erreur : %1$s</string>
 
     <string name="section_profiles">Profils</string>
@@ -239,6 +240,8 @@
     <string name="sound_invalid">Son inconnu ou aucune ressource portant ce nom</string>
     <string name="section_error_pages">Pages d’erreur et ajustements de page</string>
     <string name="show_http_errors">Page propre pour les erreurs serveur (4xx/5xx)</string>
+    <string name="auto_retry">Recharger automatiquement</string>
+    <string name="auto_retry_summary">Après une erreur de connexion, dès que le serveur est de nouveau disponible</string>
     <string name="error_template">Modèle de la page d’erreur</string>
     <string name="template_custom">Modèle personnalisé</string>
     <string name="template_default">Par défaut</string>

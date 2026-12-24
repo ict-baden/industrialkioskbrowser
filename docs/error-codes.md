@@ -7,12 +7,12 @@ any of the five languages. Source: [`ErrorCodes.kt`](../app/src/main/java/de/ict
 
 | Code | Message (English) | Typical cause |
 |---|---|---|
-| `IKB-0001` | Server not found | DNS name unknown, no Wi-Fi, wrong start URL. `IKB-0001` to `IKB-0003` and `IKB-0005` load the page again by themselves when the device gets its network back |
+| `IKB-0001` | Server not found | DNS name unknown, no Wi-Fi, wrong start URL. `IKB-0001` to `IKB-0003` and `IKB-0005` load the page again by themselves as soon as the server can be reached (since 1.1.0; [Limitations](limitations.md#navigation-and-kiosk)), the error page says so |
 | `IKB-0002` | No connection | Server down, firewall, wrong port |
 | `IKB-0003` | Timeout | Server or network too slow |
 | `IKB-0004` | Insecure connection (handshake) | TLS version or cipher not supported |
 | `IKB-0005` | Page not available | Other load errors; the technical reason (`net::ERR_…`) is shown in brackets |
-| `IKB-0006` | Error *n* | The server answered with HTTP ≥ 400 (only with `errorPages.showHttpErrors`) |
+| `IKB-0006` | Error *n* | The server answered with HTTP ≥ 400 (only with `errorPages.showHttpErrors`; 502, 503 and 504 also without it while the page is being reloaded after a connection error) |
 | `IKB-0007` | Insecure connection (certificate) | Certificate untrusted, expired or for another name – install the CA through the MDM. Shown for the page and for resources from the same server (scheme, host and port); an embedded resource from another one is skipped without this page. *Try again* loads the page. "Does not match the server name" with a CA from `global.trustedCertificates`: the host or IP address of the URL is missing in the certificate's `subjectAltName` ([Own CA certificates](configuration.md#own-ca-certificates)) |
 | `IKB-0010` | Page not allowed | Navigation to a host outside `allowList`, or to a scheme or port its entry does not allow (the message then shows them, e.g. `http://example.com:8080`). As an error page instead of a message when an allowed server forwarded a form to such a host (HTTP 307/308) |
 | `IKB-0011` | Scan target not allowed | `ScannerNavigate` points to a host outside `allowList` |

@@ -52,7 +52,7 @@ checked against the app by the automated tests.
       "viewport":   { "mode": "device", "fitToScreen": false, "textZoom": 100, "pinchZoom": true },
       "keyboard":   { "soft": "system", "showOnFocus": false, "hotkeys": { "toggleKeyboard": "F12" } },
       "injections": [ { "match": { "url": "/pick/" }, "css": "res:fix.css" } ],
-      "errorPages": { "showHttpErrors": false },
+      "errorPages": { "showHttpErrors": false, "autoRetry": true },
       "sounds":     { "scanOk": "none", "error": "error" },
       "kiosk":      { "hideToolbar": false, "immersive": false, "keepScreenOn": true, "orientation": "auto" },
       "scanner":    { "enabled": true, "terminator": "enter", "injectIntoFocusedField": true, "genericIntent": "auto", "engine": "auto",
@@ -246,15 +246,19 @@ An injection that fails is reported in the browser console and does not stop the
 ## `errorPages` and `sounds`
 
 ```json
-"errorPages": { "template": "res:error.html", "showHttpErrors": false },
+"errorPages": { "template": "res:error.html", "showHttpErrors": false, "autoRetry": true },
 "sounds": { "scanOk": "none", "error": "tone:1400:200:1000:200" }
 ```
 
 - `template` – your own HTML with the placeholders `{{title}}`, `{{message}}`, `{{url}}`,
   `{{color}}` (brand color), `{{code}}` (translated "Error code: IKB-…", see [error codes](error-codes.md)),
-  `{{retry}}` (label of the retry button) and `{{lang}}` (language tag for `<html lang>`). The link `industrialkioskbrowser://retry` reloads (`ebrowser://retry` from older templates still works). Without a template
+  `{{retry}}` (label of the retry button), `{{auto}}` (since 1.1.0: the hint that the page reloads by itself, empty
+  when it does not) and `{{lang}}` (language tag for `<html lang>`). The link `industrialkioskbrowser://retry` reloads (`ebrowser://retry` from older templates still works). Without a template
   the built-in error page is used (see [image](images/screen-error.png)).
 - `showHttpErrors` – also replaces the server's error pages (HTTP ≥ 400).
+- `autoRetry` – since 1.1.0, on by default: after a connection error (`IKB-0001` to `IKB-0003`, `IKB-0005`) the
+  page reloads by itself as soon as the server can be reached again
+  ([how it works](limitations.md#navigation-and-kiosk)). Also in *Settings → profile*.
 - Sounds: `none`, `beep`, `error`, `tone:<Hz>:<ms>[:<Hz>:<ms>…]` or `res:<name>`
   (audio file; one the device cannot play stays silent). `error` plays on error pages and blocked pages.
 

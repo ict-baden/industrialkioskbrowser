@@ -310,6 +310,7 @@ object ConfigJson {
             errorPages = ErrorPageSettings(
                 template = errorPages.optNonBlank("template"),
                 showHttpErrors = errorPages.optBoolean("showHttpErrors", false),
+                autoRetry = errorPages.optBoolean("autoRetry", defaults.errorPages.autoRetry),
             ),
             sounds = SoundSettings(
                 scanOk = sounds.optNonBlank("scanOk") ?: defaults.sounds.scanOk,
@@ -677,6 +678,7 @@ object ConfigJson {
         put("errorPages", JSONObject().apply {
             putOpt("template", profile.errorPages.template)
             put("showHttpErrors", profile.errorPages.showHttpErrors)
+            put("autoRetry", profile.errorPages.autoRetry)
         })
         put("sounds", JSONObject().put("scanOk", profile.sounds.scanOk).put("error", profile.sounds.error))
         put("kiosk", JSONObject().apply {

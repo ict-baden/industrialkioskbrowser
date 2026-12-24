@@ -93,6 +93,7 @@
     <string name="error_cert_invalid">The certificate is invalid.</string>
     <string name="error_cert_message">%1$s Trusted certificates are installed as a CA through the MDM.</string>
     <string name="error_retry">Try again</string>
+    <string name="error_auto_retry">This page reloads by itself as soon as the server is available again.</string>
     <string name="error_code">Error code: %1$s</string>
 
     <!-- Settings -->
@@ -253,6 +254,8 @@
     <string name="sound_invalid">Unknown sound, or no resource with this name</string>
     <string name="section_error_pages">Error pages and page adjustments</string>
     <string name="show_http_errors">Own page for server errors (4xx/5xx)</string>
+    <string name="auto_retry">Reload automatically</string>
+    <string name="auto_retry_summary">After a connection error, as soon as the server is available again</string>
     <string name="error_template">Error page template</string>
     <string name="template_custom">Custom template</string>
     <string name="template_default">Default</string>

@@ -46,6 +46,19 @@ class ConfigJsonTest {
     }
 
     @Test
+    fun `automatic reload is on unless it is switched off`() {
+        fun parse(errorPages: String) = ConfigJson.parse("""{"profiles":[{"startUrl":"https://a.test"$errorPages}]}""")
+        // A configuration from before 1.1.0 does not know the field.
+        assertTrue(parse("").profiles.single().errorPages.autoRetry)
+        assertTrue(parse(""","errorPages":{"showHttpErrors":true}""").profiles.single().errorPages.autoRetry)
+        assertFalse(ConfigJson.writeCompact(parse("")).contains("autoRetry"))
+        val off = parse(""","errorPages":{"autoRetry":false}""")
+        assertFalse(off.profiles.single().errorPages.autoRetry)
+        assertEquals(off, ConfigJson.parse(ConfigJson.write(off)))
+        assertEquals(off, ConfigJson.parse(ConfigJson.writeCompact(off)))
+    }
+
+    @Test
     fun `write and parse round trip`() {
         val original = AppConfig(
             global = GlobalSettings(adminPasswordHash = PasswordHasher.hash("x"), hideExit = true),

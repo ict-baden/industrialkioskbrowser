@@ -81,11 +81,18 @@ These are deliberate, because many warehouse and production web apps run in an i
   either confirm it once, or let the EMM or the staging script switch it off before the first start
   (`adb shell settings put secure immersive_mode_confirmations confirmed`). According to the
   Android source it is not shown in lock task mode; not yet confirmed on a device.
-- **A connection error reloads by itself when the network comes back** (Wi-Fi reconnects, the
-  device leaves a dead spot) and when the app returns to the front. This only watches the network
-  of the device: when the Wi-Fi is fine and only the server is down, the error page stays until
-  someone taps *Try again* or a hotkey reloads. Certificate and HTTP errors never reload by
-  themselves.
+- **After a connection error the page reloads by itself once the server can be reached again** (since
+  1.1.0, before only when the network of the device came back). While the error page is on screen the app
+  checks whether the server takes a connection – with pauses of 5, 10, 20 and 40 seconds, then every minute – and
+  loads the page only then; a new network starts this over. Behind a proxy it cannot check and loads the
+  page itself, at most once a minute.
+  - Certificate and HTTP errors never reload by themselves, nor does an address that is wrong in itself (a
+    redirect loop, for example). One exception: when such a retry is answered with
+    502, 503 or 504, because the application behind the server is still starting, the error page stays
+    and keeps trying – also without `showHttpErrors`.
+  - The page is requested again as with *Try again*: after a form that could not be sent, its address
+    is loaded without the form data. Nothing is sent twice, but the entry has to be made again.
+  - `errorPages.autoRetry: false` switches it off; then only a new network reloads the page, once.
 - An embedded resource (image, script, frame) from another server with an invalid certificate is not
   loaded; the page itself stays. Only a certificate error of the page, or of a resource from the same
   scheme, host and port, shows the error page `IKB-0007`.

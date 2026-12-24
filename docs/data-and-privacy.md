@@ -42,6 +42,7 @@ Configuration and browser data are excluded from Android backup and device trans
 | Connection | When |
 |---|---|
 | The web apps of your profiles | When a profile is opened, and to the hosts its pages navigate to. With an `allowList` only those hosts; with an empty `allowList` any host. |
+| The server of a page that could not be loaded | While the connection error page is on screen (since 1.1.0): a DNS lookup and a TCP connection to the host and port of that page to see whether the server is back, closed at once and without any data in it. At most one a minute after the first minute; `errorPages.autoRetry: false` switches it off. |
 | Google Safe Browsing (by the Android System WebView) | While pages load, the WebView compares shortened hashes of the addresses with a list from Google to warn about malware and phishing. This is a feature of Android that Industrial Kiosk Browser deliberately leaves on; the app adds nothing to it. |
 | Links in *Settings → Info* (source code, support, website, legal notice) | Only when you tap them; they open in the device's browser. |
 | Google (usage statistics of ML Kit) | **Not since 1.1.0.** Up to 1.0.1 when text recognition was used – see [Text recognition](#text-recognition-ml-kit). |

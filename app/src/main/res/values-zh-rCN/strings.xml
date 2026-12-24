@@ -81,6 +81,7 @@
     <string name="error_cert_invalid">该证书无效。</string>
     <string name="error_cert_message">%1$s 受信任的证书需通过 MDM 作为 CA 安装。</string>
     <string name="error_retry">重试</string>
+    <string name="error_auto_retry">服务器恢复可用后，页面会自动重新加载。</string>
     <string name="error_code">错误代码：%1$s</string>
 
     <string name="section_profiles">配置文件</string>
@@ -235,6 +236,8 @@
     <string name="sound_invalid">未知的声音，或没有此名称的资源</string>
     <string name="section_error_pages">错误页面和页面调整</string>
     <string name="show_http_errors">服务器错误（4xx/5xx）使用自己的页面</string>
+    <string name="auto_retry">自动重新加载</string>
+    <string name="auto_retry_summary">连接错误后，服务器恢复可用时自动重新加载</string>
     <string name="error_template">错误页面模板</string>
     <string name="template_custom">自定义模板</string>
     <string name="template_default">默认</string>

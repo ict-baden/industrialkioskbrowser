@@ -259,6 +259,9 @@ class ProfileSettingsActivity : AppCompatActivity() {
                 switchRow(R.drawable.ic_info, R.string.show_http_errors, p.errorPages.showHttpErrors) { on ->
                     update { it.copy(errorPages = it.errorPages.copy(showHttpErrors = on)) }
                 },
+                switchRow(R.drawable.ic_refresh, R.string.auto_retry, p.errorPages.autoRetry, R.string.auto_retry_summary) { on ->
+                    update { it.copy(errorPages = it.errorPages.copy(autoRetry = on)) }
+                },
                 ui.row(
                     R.drawable.ic_info,
                     getString(R.string.error_template),
