@@ -72,9 +72,15 @@
   generic broadcast understands AIM identifiers (`]E0`, `]C1`) as well.
 - **A sound file the device cannot play** (`sounds.scanOk`, `sounds.error`) crashed the app with every scan; it is now
   skipped. A new sound of the same name and size is played instead of the old one.
+- **Reloading on an error page:** *Reload* and *Clear cache* in the menu and the reload key only loaded the error page
+  again; they now load the page that failed. After a change of the font size or language of the device the error page
+  came back as a white page; it is now loaded again.
+- **Certificate errors of embedded resources:** one on another port or scheme of the page's host replaced the whole page.
+  It is now skipped like one from another host. *Try again* loads the page, not the resource that failed.
 - `ScannerNavigate`: relative targets failed with `IKB-0011` when the address of the current page contained `|`, `^`,
   `{`, `}`, `[` or `]`.
 - NFC: a tag read while the scanner is off no longer beeps and vibrates as if it had been entered.
+- An embedded frame could reload the page without end by calling the address of the *Try again* button.
 
 ## [1.0.1] – 2026-11-30
 

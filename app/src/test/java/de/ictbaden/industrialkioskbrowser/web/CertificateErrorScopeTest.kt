@@ -15,9 +15,16 @@ class CertificateErrorScopeTest {
     }
 
     @Test
-    fun `a resource on the same host concerns the page`() {
+    fun `a resource on the same server concerns the page`() {
         assertTrue(CertificateErrorScope.concernsPage("https://wms.example.com/img/logo.png", page))
-        assertTrue(CertificateErrorScope.concernsPage("https://WMS.example.com:8443/api", page))
+        assertTrue(CertificateErrorScope.concernsPage("https://WMS.example.com:443/api", page))
+    }
+
+    @Test
+    fun `another port or scheme on the same host is another server`() {
+        assertFalse(CertificateErrorScope.concernsPage("https://wms.example.com:8443/logo.png", page))
+        assertFalse(CertificateErrorScope.concernsPage("https://wms.example.com/logo.png", "http://wms.example.com/app"))
+        assertFalse(CertificateErrorScope.concernsPage("https://wms.example.com:8443/logo.png", "http://wms.example.com/app"))
     }
 
     @Test

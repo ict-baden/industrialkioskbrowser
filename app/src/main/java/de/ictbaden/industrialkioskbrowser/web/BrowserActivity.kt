@@ -39,6 +39,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebHistoryItem
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -145,6 +146,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     private var pageGeneration = 0
     private var loadedGeneration = -1
     private var scannerWanted = true
+
+    /** The address behind the error page on screen; "Try again" and *Reload* load it. */
     private var failedUrl: String? = null
 
     /** The error page on screen says "no connection" (not a certificate or HTTP error): worth another try when the network returns. */
@@ -356,6 +359,10 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             clearDataIfConfigured()
             loadStart()
+        } else if (statusPageShown()) {
+            // Of an error page the WebView restores the entry but not the content: a white page without a button.
+            failedUrl = savedInstanceState.getString(STATE_FAILED_URL)
+            loadFailedPage()
         }
         updateScannerState()
         updateNavigation()
@@ -364,6 +371,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+        outState.putString(STATE_FAILED_URL, failedUrl)
     }
 
     override fun onResume() {
@@ -428,7 +436,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             BrowserAction.FORWARD -> if (webView.canGoForward()) webView.goForward()
             BrowserAction.STOP -> webView.stopLoading()
             BrowserAction.HOME -> loadStart()
-            BrowserAction.RELOAD -> webView.reload()
+            BrowserAction.RELOAD -> reloadPage()
             BrowserAction.SCAN -> scanner.softTrigger(null)
             BrowserAction.MENU -> showMenu()
             BrowserAction.TOGGLE_KEYBOARD -> keyboard.toggleSoftKeyboard()
@@ -597,6 +605,14 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         webView.loadUrl(profile.startUrl)
     }
 
+    /** *Reload* on an error page means the address that failed: `reload()` would only show the error page again. */
+    private fun reloadPage() {
+        if (statusPageShown()) loadFailedPage() else webView.reload()
+    }
+
+    /** Without a known address (a session of an older version was restored) it starts over. */
+    private fun loadFailedPage() = failedUrl?.let(webView::loadUrl) ?: loadStart()
+
     /** Switches the scanner and holds back what still waits: nothing is typed into a page that does not want scans. */
     private fun updateScannerState() {
         scanner.enabled = scannerWanted
@@ -616,16 +632,18 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     /** History steps for "back", skipping error pages and what the allow list blocks ([BackNavigation]); `null` when there is nothing to go back to. */
     private fun stepsBack(): Int? {
         val history = webView.copyBackForwardList()
-        // Status pages are data loads: depending on the WebView the entry reports BASE_URL (history URL) or a data: URL.
         val urls = (0 until history.size).map { index ->
-            history.getItemAtIndex(index)?.let { item ->
-                val status = listOf(item.url, item.originalUrl).any { it != null && (BackNavigation.isStatusPage(it) || it.startsWith("data:")) } ||
-                    isForeign(item.url)
-                if (status) StatusPage.BASE_URL else item.url
-            }
+            history.getItemAtIndex(index)?.let { item -> if (isStatusEntry(item) || isForeign(item.url)) StatusPage.BASE_URL else item.url }
         }
         return BackNavigation.stepsBack(urls, history.currentIndex, failedUrl)
     }
+
+    /** Status pages are data loads: depending on the WebView the entry reports BASE_URL (history URL) or a data: URL. */
+    private fun isStatusEntry(item: WebHistoryItem) =
+        listOf(item.url, item.originalUrl).any { it != null && (BackNavigation.isStatusPage(it) || it.startsWith("data:")) }
+
+    private fun statusPageShown() =
+        BackNavigation.isStatusPage(webView.url) || webView.copyBackForwardList().currentItem?.let(::isStatusEntry) == true
 
     // region scanning
 
@@ -810,7 +828,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         val config = ConfigStore.get(this).config
         val actions = buildList {
             add(ActionSheet.Action(getString(R.string.action_home), R.drawable.ic_home) { loadStart() })
-            add(ActionSheet.Action(getString(R.string.action_reload), R.drawable.ic_refresh) { webView.reload() })
+            add(ActionSheet.Action(getString(R.string.action_reload), R.drawable.ic_refresh) { reloadPage() })
             add(ActionSheet.Action(getString(R.string.action_clear_cache), R.drawable.ic_delete) { clearCacheAndReload() })
             add(ActionSheet.Action(getString(R.string.action_forward), R.drawable.ic_forward, enabled = webView.canGoForward()) { webView.goForward() })
             add(ActionSheet.Action(getString(R.string.action_scanner), R.drawable.ic_scan, active = scannerWanted) { setScannerEnabledByPage(!scannerWanted) })
@@ -838,7 +856,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
     /** Empties the WebView cache and reloads; cookies and web storage stay, so logins survive. */
     private fun clearCacheAndReload() {
         webView.clearCache(true)
-        webView.reload()
+        reloadPage()
     }
 
     private fun exitApp() {
@@ -951,7 +969,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
             if (url == StatusPage.RETRY_URL || url in StatusPage.LEGACY_RETRY_URLS) {
-                failedUrl?.let(view::loadUrl) ?: view.reload()
+                // Only the button of the error page: a frame of any page could otherwise reload it without end.
+                if (request.isForMainFrame && statusPageShown()) loadFailedPage()
                 return true
             }
             if (!request.isForMainFrame) return false
@@ -1060,7 +1079,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             }
             handler.cancel()
             if (!CertificateErrorScope.concernsPage(error.url, navigationUrl)) {
-                // An image, script or frame from another host: it is not loaded, the page stays.
+                // An image, script or frame from another server: it is not loaded, the page stays.
                 Log.w(TAG, "Certificate error of an embedded resource (${UrlPolicy.hostOf(error.url)}), resource not loaded")
                 return
             }
@@ -1076,7 +1095,8 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
             showStatus(
                 getString(R.string.error_ssl_title),
                 getString(R.string.error_cert_message, getString(reason)),
-                error.url,
+                // Not error.url: that can be a picture of the page, and "Try again" would open the picture.
+                navigationUrl ?: error.url,
                 ErrorCodes.CERTIFICATE,
             )
         }
@@ -1155,6 +1175,7 @@ class BrowserActivity : AppCompatActivity(), BridgeHandler.Host {
         const val EXTRA_PROFILE_ID = "profile_id"
         private const val TAG = "BrowserActivity"
         private const val FILE_CHECK_INTERVAL_MS = 5_000L
+        private const val STATE_FAILED_URL = "failed_url"
         private const val NETWORK_RETRY_DELAY_MS = 1_500L
         private const val KEY_DELAY_MS = 50L
         private const val DOCUMENT_POLL_MS = 100L

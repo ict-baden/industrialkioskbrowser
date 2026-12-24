@@ -72,6 +72,22 @@ class CertificateErrorTest {
     }
 
     @Test
+    fun `a picture from another port of the same host does not replace the page`() {
+        sslError("https://wms.example.com:8443/logo.png")
+        assertNull(shadowOf(webView).lastLoadDataWithBaseURL)
+    }
+
+    @Test
+    fun `try again loads the page and not the resource whose certificate failed`() {
+        sslError("https://wms.example.com/img/logo.png")
+        val shown = shadowOf(webView).lastLoadDataWithBaseURL
+        assertTrue(shown.data.contains(ErrorCodes.CERTIFICATE))
+        assertFalse(shown.data.contains("logo.png"))
+        client.shouldOverrideUrlLoading(webView, request(StatusPage.RETRY_URL, mainFrame = true))
+        assertEquals(PAGE, shadowOf(webView).lastLoadedUrl)
+    }
+
+    @Test
     fun `a certificate of the configured CA opens the page on its own host`() {
         openWithCompanyCa()
         assertTrue(sslError("https://intranet.example/", SslError.SSL_UNTRUSTED, leaf).wasProceedCalled())
